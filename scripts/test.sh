@@ -35,6 +35,17 @@
 set -u
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if command -v timeout >/dev/null 2>&1; then
+    TIMEOUT_BIN=timeout
+elif command -v gtimeout >/dev/null 2>&1; then
+    TIMEOUT_BIN=gtimeout
+else
+    echo "ERROR: timeout or gtimeout is required" >&2
+    echo "On macOS: brew install coreutils" >&2
+    exit 127
+fi
+
 NVIM_BIN="${NVIM:-nvim}"
 TEST_TIMEOUT="${NVIM_TEST_TIMEOUT:-60}"
 
@@ -156,6 +167,7 @@ run_nvim_test() {
     if ! grep -qE "$marker_re" "$log"; then
         ok=0
     fi
+
     if [ -n "$required_grep" ] && ! grep -q "$required_grep" "$log"; then
         ok=0
     fi
