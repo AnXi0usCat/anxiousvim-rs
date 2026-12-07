@@ -5,7 +5,11 @@
 -- This instance is started headless with the repository loaded as the
 -- Neovim config app; see scripts/test.sh for the isolation setup.
 
-local t = require("tests.test_helper")
+local helper_root = vim.env.ANXIOUSVIM_TEST_ROOT
+if not helper_root then
+    error("ANXIOUSVIM_TEST_ROOT is not set; run this suite via scripts/test.sh")
+end
+local t = dofile(helper_root .. "/tests/test_helper.lua")
 
 t.setup("config")
 
@@ -61,6 +65,23 @@ end)
 
 t.test("the late startup script sets its expected global variable", function()
     t.assertEquals(vim.g.anxiousvim_after_loaded, true, "vim.g.anxiousvim_after_loaded")
+end)
+
+t.test("inherited environment cannot inject configuration", function()
+    -- scripts/test.sh unsets VIMINIT/EXINIT and repoints the XDG
+    -- *_DIRS at empty temp dirs; verify nothing leaked through.
+    t.assertEquals(vim.env.VIMINIT, nil, "VIMINIT should be unset")
+    t.assertEquals(vim.env.EXINIT, nil, "EXINIT should be unset")
+    t.assertTrue(
+        vim.env.XDG_CONFIG_DIRS:find("empty-xdg-config", 1, true) ~= nil,
+        "XDG_CONFIG_DIRS was not repointed: " .. vim.inspect(vim.env.XDG_CONFIG_DIRS)
+    )
+    t.assertTrue(
+        vim.env.XDG_DATA_DIRS:find("empty-xdg-data", 1, true) ~= nil,
+        "XDG_DATA_DIRS was not repointed: " .. vim.inspect(vim.env.XDG_DATA_DIRS)
+    )
+    -- If an inherited VIMINIT had run, it would have set this variable.
+    t.assertEquals(vim.g.viminit_leak, nil, "a VIMINIT-injected global was found")
 end)
 
 t.finish()
