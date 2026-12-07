@@ -39,7 +39,11 @@ fi
 echo "Neovim: $("$NVIM_BIN" --version | head -1)"
 echo "Repo:   $REPO_ROOT"
 
-WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/anxiousvim-tests.XXXXXX")"
+WORK_DIR="$(mktemp -d \
+    "${TMPDIR:-/tmp}/anxiousvim-tests.XXXXXX")" || {
+    echo "ERROR: Unable to create test directory" >&2
+    exit 1
+}
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 export XDG_CONFIG_HOME="$WORK_DIR/config"
@@ -77,8 +81,13 @@ run_nvim_test() {
     if [ "$expect" = "pass" ] && [ "$status" -ne 0 ]; then
         ok=0
     fi
-    if [ "$expect" = "fail" ] && [ "$status" -eq 0 ]; then
-        ok=0
+
+    if [ "$expect" = "fail" ]; then
+        if [ "$status" -ne 1 ]; then
+            ok=0
+        elif ! grep -Fq "one is not two" "$log"; then
+            ok=0
+        fi
     fi
 
     if [ "$ok" -eq 1 ]; then
