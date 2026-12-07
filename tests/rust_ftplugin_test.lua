@@ -1,20 +1,41 @@
 -- Integration test for after/ftplugin/rust.lua and the BufWritePost
 -- autocmd registered by lua/anxiousvim/autocmds.lua.
 --
--- Methodology note: the Rust file is opened with :edit from within this
--- script instead of being passed as Neovim's first argument. Buffers
--- created after startup initialise their options from the global values
--- and keep explicit buffer-local values independently, which lets us
--- prove the ftplugin values are buffer-local: we override the globals
--- with :setglobal (global scope only) and the buffer must keep the
--- ftplugin settings. (The initial buffer behaves differently: it keeps
--- local copies of the startup defaults, so it cannot be used to
--- distinguish "local value" from "inherited global".)
+-- Methodology:
 --
--- The file path is provided via ANXIOUSVIM_TEST_RS_FILE (see
--- scripts/test.sh, which creates the sample inside the temp dir).
+-- 1. Neovim's built-in runtime ftplugin (ftplugin/rust.vim, shipped with
+--    both v0.10.x and v0.11.x) applies a "recommended Rust style"
+--    (shiftwidth=4, softtabstop=4, expandtab=true) unless
+--    g:rust_recommended_style is set to 0. Those values coincide with
+--    ours, so we disable the built-in style before opening any Rust
+--    file; otherwise the test could not attribute the settings to our
+--    ftplugin.
+--
+-- 2. Deliberately conflicting defaults are established *before* opening
+--    the file: the global indent options are set to 8 spaces with
+--    noexpandtab, and the target buffer (created with :enew) gets local
+--    values of 2 spaces with expandtab off. The file is then opened with
+--    :edit into that same buffer, so the local values survive until the
+--    FileType event fires and our after/ftplugin/rust.lua runs.
+--
+--    With the built-in style disabled, conflicting globals and a
+--    conflicting pre-existing local buffer state, the only possible
+--    source of shiftwidth=4/tabstop=4/softtabstop=4/expandtab=true is
+--    after/ftplugin/rust.lua. (If our ftplugin were ineffective, the
+--    buffer would keep the 2-space local values.)
+--
+-- 3. The Rust file is opened with :edit from within this script instead
+--    of being passed as Neovim's first argument, because the initial
+--    buffer keeps local copies of the startup option defaults and would
+--    not reflect global changes reliably. The file path is provided via
+--    ANXIOUSVIM_TEST_RS_FILE (see scripts/test.sh, which creates the
+--    sample inside the temp dir).
 
-local t = require("tests.test_helper")
+local helper_root = vim.env.ANXIOUSVIM_TEST_ROOT
+if not helper_root then
+    error("ANXIOUSVIM_TEST_ROOT is not set; run this suite via scripts/test.sh")
+end
+local t = dofile(helper_root .. "/tests/test_helper.lua")
 
 t.setup("rust-ftplugin")
 
@@ -23,6 +44,21 @@ if not rs_file then
     error("ANXIOUSVIM_TEST_RS_FILE is not set; run this suite via scripts/test.sh")
 end
 
+-- Disable the built-in runtime ftplugin's recommended Rust style.
+vim.g.rust_recommended_style = 0
+
+-- Conflicting global defaults: 8 spaces, no expandtab.
+vim.cmd("setglobal shiftwidth=8 tabstop=8 softtabstop=8 noexpandtab")
+
+-- Target buffer with conflicting local defaults: 2 spaces, no expandtab.
+vim.cmd("enew")
+vim.bo.shiftwidth = 2
+vim.bo.tabstop = 2
+vim.bo.softtabstop = 2
+vim.bo.expandtab = false
+
+-- Open the Rust file into that buffer; FileType fires here and our
+-- after/ftplugin/rust.lua applies its buffer-local settings.
 vim.cmd("edit " .. vim.fn.fnameescape(rs_file))
 
 t.test("the opened buffer is detected as filetype rust", function()
@@ -37,18 +73,14 @@ t.test("after/ftplugin/rust.lua was sourced", function()
     )
 end)
 
-t.test("the rust buffer receives four-space indentation settings", function()
-    -- Override the globals (global scope only). The buffer-local values
-    -- set by after/ftplugin/rust.lua must survive.
-    vim.cmd("setglobal shiftwidth=8 tabstop=8 softtabstop=8 noexpandtab")
-
+t.test("our ftplugin overrides the conflicting global and local defaults", function()
+    -- Globals are 8/noexpandtab, the built-in recommended style is
+    -- disabled, and the buffer started with local 2-space values, so
+    -- these assertions can only pass if after/ftplugin/rust.lua ran.
     t.assertEquals(vim.bo.shiftwidth, 4, "buffer-local shiftwidth")
     t.assertEquals(vim.bo.tabstop, 4, "buffer-local tabstop")
     t.assertEquals(vim.bo.softtabstop, 4, "buffer-local softtabstop")
     t.assertEquals(vim.bo.expandtab, true, "buffer-local expandtab")
-
-    -- Restore the globals so the following test runs in a consistent state.
-    vim.cmd("setglobal shiftwidth=4 tabstop=4 softtabstop=4 expandtab")
 end)
 
 t.test("saving triggers the AnxiousVimCore BufWritePost autocmd", function()

@@ -10,14 +10,45 @@ assertion helper, driven by a shell script.
 scripts/test.sh
 ```
 
+The runner is executable from any working directory.
+
 Requirements:
 
 - `nvim` on `PATH` (or set `NVIM=/path/to/nvim`). Verified with Neovim
-  v0.11.6 and v0.10.4.
-- `timeout`, `mktemp` (standard coreutils/mktemp).
+  v0.11.6 and v0.10.4 on Linux.
+- A `timeout` command:
+  - **Linux:** `timeout` (GNU coreutils, usually preinstalled).
+  - **macOS:** neither `timeout` nor `gtimeout` ships with the OS.
+    Install coreutils with `brew install coreutils`, which provides
+    `gtimeout`; the runner picks it up automatically.
+- `mktemp` (standard on Linux and macOS).
 
-The runner prints the Neovim version it uses, the output of every suite,
-and exits non-zero if anything fails.
+The runner validates all dependencies (nvim, timeout/gtimeout, temp
+directory creation, symlink creation) before running any test and exits
+immediately with an error if the isolated environment cannot be built.
+It prints the Neovim version it uses, the output of every suite, and
+exits non-zero if anything fails.
+
+Optional: `NVIM_TEST_TIMEOUT` overrides the per-instance timeout in
+seconds (default 60).
+
+## Result checking
+
+A suite only counts as successful when **both**:
+
+1. the Neovim process exits with the expected code — `0` for passing
+   suites, and *exactly* `1` (the harness's assertion-failure code) for
+   the negative control; and
+2. the log contains the harness completion marker
+   `HARNESS_DONE <suite> passed=<n> failed=<m>` with the expected
+   counts, printed by `tests/test_helper.lua` when `finish()` is reached.
+
+This rejects infrastructure failures that happen to exit non-zero or
+zero: timeouts (exit 124), missing executables (127), Lua crashes, and
+early exits all lack a valid completion marker and are reported as
+failures. The negative control additionally requires the log to contain
+its intentional `FAIL: intentional failure` line, so it verifies the
+assertion failure actually occurred.
 
 ## Isolation
 
@@ -35,12 +66,29 @@ Neovim *config app*:
   files stay inside the temporary directory (`-i NONE -n` disables swap
   entirely), and no third-party plugins are installed.
 
+Additionally, `XDG_CONFIG_DIRS` and `XDG_DATA_DIRS` are repointed at
+empty temporary directories and `VIMINIT`/`EXINIT` are unset, so
+inherited environment cannot inject extra configuration.
+
+### Limits of the symlinked-repository isolation
+
+- The repository is used **in place** through the symlink: the tests are
+  designed to only read it, but nothing enforces read-only access, and a
+  buggy test could in principle write into the working tree (this is also
+  what makes mutation testing easy).
+- Neovim's own system runtime files (`$VIMRUNTIME`, e.g. the built-in
+  `ftplugin/rust.vim`) are still loaded — they are part of the editor
+  installation, not user configuration. The Rust test explicitly disables
+  the built-in recommended Rust style so it cannot interfere (see below).
+- The isolation covers per-user Neovim state only; it does not sandbox
+  the process itself.
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `tests/test_helper.lua` | Minimal assertion harness. Failed assertions are collected and `cquit 1` makes the Neovim process exit non-zero. |
-| `tests/config_test.lua` | Core config: loads successfully, `number`/`relativenumber`, four-space indentation defaults, `<Leader>w` save mapping, `:EditorInfo`, the `AnxiousVimCore` autocommand group, and the `anxiousvim_after_loaded` global set by `after/plugin/startup.lua`. |
-| `tests/rust_ftplugin_test.lua` | Rust buffer: filetype detection, `after/ftplugin/rust.lua` sourced, buffer-local four-space indentation (verified by overriding the globals with `:setglobal`), and the `BufWritePost` autocmd printing `Saved:`. The Rust file is opened with `:edit` from inside the test — see the methodology note at the top of the file for why. |
-| `tests/failure_probe.lua` | Negative control that always fails. The runner asserts it exits non-zero, proving failures propagate to the process exit code. |
+| `tests/test_helper.lua` | Minimal assertion harness. Failed assertions are collected; `finish()` prints a `HARNESS_DONE` completion marker and `cquit 1` makes the Neovim process exit non-zero. |
+| `tests/config_test.lua` | Core config: loads successfully, `number`/`relativenumber`, four-space indentation defaults, `<Leader>w` save mapping, `:EditorInfo`, the `AnxiousVimCore` autocommand group, the `anxiousvim_after_loaded` global set by `after/plugin/startup.lua`, and that inherited `VIMINIT`/`EXINIT`/`XDG_*_DIRS` cannot inject configuration. |
+| `tests/rust_ftplugin_test.lua` | Rust buffer: filetype detection, `after/ftplugin/rust.lua` sourced, and four-space indentation that provably comes from *our* ftplugin — the built-in recommended Rust style is disabled (`g:rust_recommended_style = 0`), conflicting global (8-space, `noexpandtab`) and pre-existing local (2-space) defaults are established before the file is opened with `:edit`, and the `BufWritePost` autocmd printing `Saved:` is verified. See the methodology note at the top of the file. |
+| `tests/failure_probe.lua` | Negative control with one intentional assertion failure. The runner requires exit code exactly 1, the `HARNESS_DONE ... failed=1` marker, and the `FAIL: intentional failure` line — proving assertion failures propagate to the process exit code while timeouts/crashes do not slip through. |
 | `scripts/test.sh` | Test runner (see above). |

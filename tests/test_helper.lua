@@ -46,11 +46,17 @@ end
 
 -- Print the summary and terminate Neovim.
 -- Exits with code 1 if any assertion failed, 0 otherwise.
+--
+-- Also prints a machine-readable completion marker
+-- (HARNESS_DONE <suite> passed=<n> failed=<m>). The test runner uses it
+-- to verify that the harness actually reached its completion point, so a
+-- crash, early exit or Lua error can never masquerade as a clean run.
 function M.finish()
     print(("--- %s: %d passed, %d failed"):format(M.suite, M.passed, #M.failures))
     for _, failure in ipairs(M.failures) do
         print("  FAILURE: " .. failure)
     end
+    print(("HARNESS_DONE %s passed=%d failed=%d"):format(M.suite, M.passed, #M.failures))
     if #M.failures > 0 then
         vim.cmd("cquit 1")
     else
