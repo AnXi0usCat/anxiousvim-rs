@@ -18,6 +18,17 @@
 set -u
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if command -v timeout >/dev/null 2>&1; then
+    TIMEOUT_BIN=timeout
+elif command -v gtimeout >/dev/null 2>&1; then
+    TIMEOUT_BIN=gtimeout
+else
+    echo "ERROR: timeout or gtimeout is required" >&2
+    echo "On macOS: brew install coreutils" >&2
+    exit 127
+fi
+
 NVIM_BIN="${NVIM:-nvim}"
 
 if ! command -v "$NVIM_BIN" >/dev/null 2>&1; then
@@ -57,7 +68,7 @@ run_nvim_test() {
 
     echo
     echo "=== ${name} ==="
-    timeout 60 "$NVIM_BIN" --headless -i NONE -n \
+    "$TIMEOUT_BIN" 60 "$NVIM_BIN" --headless -i NONE -n \
         -c "lua dofile([[$REPO_ROOT/tests/${luafile}]])" >"$log" 2>&1
     local status=$?
     cat "$log"
@@ -84,7 +95,7 @@ run_nvim_test() {
 echo
 echo "=== startup-smoke ==="
 SMOKE_LOG="$WORK_DIR/startup-smoke.log"
-timeout 60 "$NVIM_BIN" --headless -i NONE -n -c 'qa' >"$SMOKE_LOG" 2>&1
+"$TIMEOUT_BIN" 60 "$NVIM_BIN" --headless -i NONE -n -c 'qa' >"$SMOKE_LOG" 2>&1
 SMOKE_STATUS=$?
 cat "$SMOKE_LOG"
 if [ "$SMOKE_STATUS" -ne 0 ]; then
