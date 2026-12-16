@@ -56,6 +56,35 @@ if ! command -v "$NVIM_BIN" >/dev/null 2>&1; then
     exit 127
 fi
 
+# --- Neovim version family validation --------------------------------------
+# The native module (lua/anxiousvim_native.so) is compiled against nvim-oxi's
+# `neovim-0-11` feature. A successful cargo build does NOT prove runtime ABI
+# compatibility: running the module in a Neovim from another version family
+# can hard-crash the editor instead of failing cleanly (observed in this
+# repository: Neovim 0.10.4 aborts inside a Rust command callback with a
+# non-unwinding panic). Refuse to run rather than report a confusing crash,
+# unless the check is explicitly waived.
+NVIM_VERSION_LINE="$("$NVIM_BIN" --version 2>/dev/null | head -1)"
+NVIM_VERSION="${NVIM_VERSION_LINE#NVIM v}"
+case "$NVIM_VERSION" in
+    0.11.*)
+        ;;
+    *)
+        if [ "${ANXIOUSVIM_SKIP_NVIM_VERSION_CHECK:-0}" = "1" ]; then
+            echo "WARNING: Neovim '$NVIM_VERSION_LINE' is outside the supported 0.11 family;"
+            echo "         the native module may crash. Version check waived by"
+            echo "         ANXIOUSVIM_SKIP_NVIM_VERSION_CHECK=1." >&2
+        else
+            echo "ERROR: unsupported Neovim version: '$NVIM_VERSION_LINE'." >&2
+            echo "       This configuration requires the 0.11.x family (the native module is"
+            echo "       built with nvim-oxi's neovim-0-11 feature; other versions can crash"
+            echo "       the editor). Set NVIM=/path/to/nvim to choose the executable, or set"
+            echo "       ANXIOUSVIM_SKIP_NVIM_VERSION_CHECK=1 to run anyway (not recommended)." >&2
+            exit 1
+        fi
+        ;;
+esac
+
 TIMEOUT_BIN=""
 for candidate in timeout gtimeout; do
     if command -v "$candidate" >/dev/null 2>&1; then
@@ -78,6 +107,14 @@ fi
 echo "Neovim:   $("$NVIM_BIN" --version | head -1)"
 echo "Timeout:  $TIMEOUT_BIN (${TEST_TIMEOUT}s per instance)"
 echo "Repo:     $REPO_ROOT"
+
+# Hint only (not a hard failure): the tests are what must detect a missing
+# or broken native module, so the runner does not gate on it here.
+if [ ! -f "$REPO_ROOT/lua/anxiousvim_native.so" ]; then
+    echo "WARNING: $REPO_ROOT/lua/anxiousvim_native.so is missing."
+    echo "         Run scripts/build.sh first; the native-test suite is"
+    echo "         expected to fail without the built module." >&2
+fi
 
 # --- Isolated test environment -------------------------------------------
 
@@ -208,7 +245,12 @@ run_nvim_test "config-test" "config_test.lua" pass \
 run_nvim_test "rust-ftplugin-test" "rust_ftplugin_test.lua" pass \
     '^HARNESS_DONE rust-ftplugin passed=[1-9][0-9]* failed=0$'
 
-# 4. Negative control: the suite with one intentional assertion failure
+# 4. Native Rust module tests: loading, marker, options, commands,
+#    mappings, floating window and coexistence with the Lua config.
+run_nvim_test "native-test" "native_test.lua" pass \
+    '^HARNESS_DONE native passed=[1-9][0-9]* failed=0$'
+
+# 5. Negative control: the suite with one intentional assertion failure
 #    must exit with EXACTLY the harness failure code (1), print the
 #    completion marker with failed=1, and contain the expected FAIL line.
 #    Timeouts, crashes and other non-1 exits are rejected here.

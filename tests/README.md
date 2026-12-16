@@ -7,6 +7,7 @@ assertion helper, driven by a shell script.
 ## Running the tests
 
 ```sh
+scripts/build.sh   # build + install lua/anxiousvim_native.so first
 scripts/test.sh
 ```
 
@@ -14,8 +15,16 @@ The runner is executable from any working directory.
 
 Requirements:
 
-- `nvim` on `PATH` (or set `NVIM=/path/to/nvim`). Verified with Neovim
-  v0.11.6 and v0.10.4 on Linux.
+- `nvim` on `PATH` (or set `NVIM=/path/to/nvim`). The runner validates the
+  Neovim **version family**: it must be `0.11.x`, because the native module
+  is compiled against nvim-oxi's `neovim-0-11` feature and other version
+  families can hard-crash the editor (observed: 0.10.4 aborts inside a Rust
+  command callback). Set `ANXIOUSVIM_SKIP_NVIM_VERSION_CHECK=1` to run
+  anyway (not recommended). Verified with Neovim v0.11.6 on Linux; the
+  version check rejects v0.10.4.
+- The native module built and installed (`lua/anxiousvim_native.so`, see
+  `NATIVE.md`). A missing module is reported as a warning up front, but the
+  test suites are what actually detect it.
 - A `timeout` command:
   - **Linux:** `timeout` (GNU coreutils, usually preinstalled).
   - **macOS:** neither `timeout` nor `gtimeout` ships with the OS.
@@ -91,4 +100,5 @@ inherited environment cannot inject extra configuration.
 | `tests/config_test.lua` | Core config: loads successfully, `number`/`relativenumber`, four-space indentation defaults, `<Leader>w` save mapping, `:EditorInfo`, the `AnxiousVimCore` autocommand group, the `anxiousvim_after_loaded` global set by `after/plugin/startup.lua`, and that inherited `VIMINIT`/`EXINIT`/`XDG_*_DIRS` cannot inject configuration. |
 | `tests/rust_ftplugin_test.lua` | Rust buffer: filetype detection, `after/ftplugin/rust.lua` sourced, and four-space indentation that provably comes from *our* ftplugin — the built-in recommended Rust style is disabled (`g:rust_recommended_style = 0`), conflicting global (8-space, `noexpandtab`) and pre-existing local (2-space) defaults are established before the file is opened with `:edit`, and the `BufWritePost` autocmd printing `Saved:` is verified. See the methodology note at the top of the file. |
 | `tests/failure_probe.lua` | Negative control with one intentional assertion failure. The runner requires exit code exactly 1, the `HARNESS_DONE ... failed=1` marker, and the `FAIL: intentional failure` line — proving assertion failures propagate to the process exit code while timeouts/crashes do not slip through. |
+| `tests/native_test.lua` | Native Rust module (`anxiousvim_native`): load + `vim.g.anxiousvim_native_loaded` marker, the Chapter 1 option values the module must reproduce, registration and behaviour of `:HelloRust`/`:RustCount`/`:BufferGoat`/`:RustInfo` (including Rust-side counter state across invocations and the floating-window lifecycle with scratch-buffer cleanup), execution of the native `<Leader>rh`/`<Leader>ri` mappings via typeahead, and coexistence with the Lua-based configuration. Behavioural assertions only (message history, `maparg`, window config), no inspection of implementation strings. See `NATIVE.md` for the module itself. |
 | `scripts/test.sh` | Test runner (see above). |
