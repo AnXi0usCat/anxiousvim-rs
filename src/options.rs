@@ -5,7 +5,7 @@ use nvim_oxi::{
 
 pub fn setup() -> oxi::Result<()> {
     let opts = OptionOpts::default();
-    
+
     // Window appearance
     api::set_option_value("number", true, &opts)?;
     api::set_option_value("relativenumber", true, &opts)?;
