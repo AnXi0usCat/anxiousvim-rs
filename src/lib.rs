@@ -1,8 +1,8 @@
 mod buffers;
 mod keymaps;
+mod lua;
 mod options;
 mod ui;
-mod lua;
 
 use nvim_oxi::{
     self as oxi,
@@ -42,7 +42,6 @@ fn register_commands() -> oxi::Result<()> {
 
     Ok(())
 }
-
 
 #[nvim_oxi::plugin]
 fn anxiousvim_native() -> oxi::Result<()> {
