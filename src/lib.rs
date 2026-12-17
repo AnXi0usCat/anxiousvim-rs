@@ -2,6 +2,7 @@ mod buffers;
 mod keymaps;
 mod options;
 mod ui;
+mod lua;
 
 use nvim_oxi::{
     self as oxi,
