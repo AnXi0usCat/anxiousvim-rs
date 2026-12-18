@@ -5,7 +5,10 @@ use nvim_oxi::{
         opts::{CreateAugroupOpts, CreateAutocmdOpts},
         types::AutocmdCallbackArgs,
     },
+    mlua::{Function, Table},
 };
+
+use crate::lua::{self};
 
 pub fn setup() -> oxi::Result<()> {
     let group_opts = CreateAugroupOpts::builder().clear(true).build();
@@ -13,6 +16,7 @@ pub fn setup() -> oxi::Result<()> {
 
     register_start_event()?;
     register_save_event()?;
+    regsiter_highlight_on_yank_event()?;
     Ok(())
 }
 
@@ -42,5 +46,28 @@ fn register_start_event() -> oxi::Result<()> {
         .build();
 
     api::create_autocmd(["VimEnter"], &opts)?;
+    Ok(())
+}
+
+fn regsiter_highlight_on_yank_event() -> oxi::Result<()> {
+    let opts = CreateAutocmdOpts::builder()
+        .desc("Highlight text on yank command")
+        .callback(|_: AutocmdCallbackArgs| -> oxi::Result<bool> {
+            let lua = oxi::mlua::lua();
+            let vim = lua::vim(&lua)?;
+            let hl: Table = vim.get("hl")?;
+            let on_yank: Function = hl.get("on_yank")?;
+
+            let yank_opts = lua.create_table()?;
+            yank_opts.set("higroup", "IncSearch")?;
+            yank_opts.set("timeout", 200)?;
+
+            on_yank.call::<()>(yank_opts)?;
+
+            Ok(false)
+        })
+        .build();
+
+    api::create_autocmd(["TextYankPost"], &opts)?;
     Ok(())
 }
