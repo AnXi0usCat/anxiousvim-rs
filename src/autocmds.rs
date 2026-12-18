@@ -10,6 +10,9 @@ use nvim_oxi::{
 pub fn setup() -> oxi::Result<()> {
     let group_opts = CreateAugroupOpts::builder().clear(true).build();
     api::create_augroup("AnxiousVimCore", &group_opts)?;
+
+    register_start_event()?;
+    register_save_event()?;
     Ok(())
 }
 
