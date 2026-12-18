@@ -1,3 +1,4 @@
+mod autocmds;
 mod buffers;
 mod keymaps;
 mod lua;
@@ -51,6 +52,7 @@ fn anxiousvim_native() -> oxi::Result<()> {
     buffers::setup()?;
     ui::setup()?;
     keymaps::setup()?;
+    autocmds::setup()?;
 
     api::set_var("anxiousvim_native_loaded", true)?;
 
