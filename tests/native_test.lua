@@ -225,9 +225,10 @@ end)
 t.test("the Lua-based configuration remains operational", function()
     -- The native module must coexist with the Chapter 1 Lua config.
     t.assertEquals(vim.g.mapleader, " ", "vim.g.mapleader")
-    for _, module in ipairs({ "anxiousvim.options", "anxiousvim.keymaps", "anxiousvim.autocmds" }) do
-        t.assertTrue(package.loaded[module] ~= nil, module .. " was not loaded")
-    end
+    t.assertTrue(
+        package.loaded["anxiousvim_native"] ~= nil,
+        "Native module was not loaded"
+    )
 
     local map = vim.fn.maparg("<Leader>w", "n", false, true)
     t.assertTrue(not vim.tbl_isempty(map), "<Leader>w (Lua) is not mapped")

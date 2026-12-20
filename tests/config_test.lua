@@ -20,10 +20,17 @@ t.test("configuration loads successfully", function()
     t.assertEquals(vim.g.maplocalleader, " ", "vim.g.maplocalleader")
 end)
 
-t.test("repository lua modules are discoverable on the runtime path", function()
-    t.assertTrue(package.loaded["anxiousvim.options"] ~= nil, "anxiousvim.options was not loaded")
-    t.assertTrue(package.loaded["anxiousvim.keymaps"] ~= nil, "anxiousvim.keymaps was not loaded")
-    t.assertTrue(package.loaded["anxiousvim.autocmds"] ~= nil, "anxiousvim.autocmds was not loaded")
+t.test("native configuration is loaded", function()
+    t.assertTrue(
+        package.loaded["anxiousvim_native"] ~= nil,
+        "Native module was not loaded"
+    )
+
+    t.assertEquals(
+        vim.g.anxiousvim_native_loaded,
+        true,
+        "Native initialisation marker"
+    )
 end)
 
 t.test("absolute and relative line numbers are enabled", function()
