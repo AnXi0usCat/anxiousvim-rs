@@ -3,7 +3,7 @@ use nvim_oxi::{
     api::{
         self,
         opts::{CreateCommandOpts, OptionOpts, OptionScope},
-        types::{CommandArgs},
+        types::CommandArgs,
     },
 };
 
