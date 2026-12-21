@@ -5,6 +5,7 @@ mod filetypes;
 mod keymaps;
 mod lua;
 mod options;
+mod plugins;
 mod ui;
 
 use nvim_oxi::{
@@ -14,7 +15,7 @@ use nvim_oxi::{
 
 #[nvim_oxi::plugin]
 fn anxiousvim_native() -> oxi::Result<()> {
- // Establish global configuration first.
+    // Establish global configuration first.
     api::set_var("mapleader", " ")?;
     api::set_var("maplocalleader", " ")?;
 
@@ -34,10 +35,7 @@ fn anxiousvim_native() -> oxi::Result<()> {
     autocmds::setup()?;
 
     // Mark successful initialisation.
-    api::set_var(
-        "anxiousvim_native_loaded",
-        true,
-    )?;
+    api::set_var("anxiousvim_native_loaded", true)?;
 
     Ok(())
 }
