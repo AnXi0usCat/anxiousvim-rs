@@ -3,11 +3,11 @@ use nvim_oxi::{
     mlua::{Lua, Value},
 };
 
-use crate::{ lua as bridge, keymaps};
+use crate::{keymaps, lua as bridge};
 
 pub fn setup(lua: &Lua) -> oxi::Result<()> {
     configure(lua)?;
-    setup_keymaps(lua)?;
+    setup_keymaps()?;
 
     Ok(())
 }
@@ -45,7 +45,41 @@ fn configure(lua: &Lua) -> oxi::Result<()> {
     Ok(())
 }
 
+fn setup_keymaps() -> oxi::Result<()> {
+    let mappings = [
+        ("<leader>ff", "<cmd>Telescope find_files<CR>", "Find files"),
+        (
+            "<leader>fg",
+            "<cmd>Telescope live_grep<CR>",
+            "Search file contents",
+        ),
+        ("<leader>fb", "<cmd>Telescope buffers<CR>", "Find buffers"),
+        (
+            "<leader>fh",
+            "<cmd>Telescope help_tags<CR>",
+            "Search documentation",
+        ),
+        ("<leader>gs", "<cmd>Telescope git_status<CR>", "Git status"),
+        (
+            "<leader>gc",
+            "<cmd>Telescope git_commits<CR>",
+            "Git commits",
+        ),
+        (
+            "<leader>gd",
+            "<cmd>Telescope git_bcommits<CR>",
+            "Git buffer commits",
+        ),
+        (
+            "<leader>gb",
+            "<cmd>Telescope git_branches<CR>",
+            "Git branches",
+        ),
+        ("<C-p>", "<cmd>Telescope git_files<CR>", "Git tracked files"),
+    ];
 
-fn setup_keymaps(lua: &Lua) -> oxi::Result<()> {
+    for (lhs, rhs, description) in mappings {
+        keymaps::normal(lhs, rhs, description)?;
+    }
     Ok(())
 }
