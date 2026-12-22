@@ -9,9 +9,15 @@
 #   - A disposable COPY of the repository (minus .git and target/) becomes
 #     $XDG_CONFIG_HOME/$NVIM_APPNAME, so lazy-lock.json handling and any
 #     runtime writes never touch the real repository.
-#   - All XDG base directories point at a throwaway temp tree, inherited
-#     environment is stripped (env -i), and NVIM_APPNAME is dedicated, so
+#   - All XDG base directories point at a throwaway temp tree and the
+#     environment is stripped (env -i), with a dedicated NVIM_APPNAME, so
 #     the user's real plugins/config are neither read nor modified.
+#   - The real HOME is passed through because version-manager launchers
+#     (bob on macOS) locate their managed Neovim under $HOME; nothing in
+#     the setup writes there. Git is kept deterministic by pinning
+#     GIT_CONFIG_GLOBAL to a per-environment file and disabling the system
+#     config, so the user's global git config cannot interfere and the
+#     missing-dependency probe can sabotage clones safely.
 #   - Plugin sources are restored from lazy-lock.json, never silently
 #     upgraded: lazy.nvim's checker is disabled by the configuration and
 #     the test suite verifies every checkout sits exactly on its locked
@@ -163,6 +169,26 @@ if ! env -i PATH="$INSTANCE_PATH" "$TIMEOUT_BIN" 5 true >/dev/null 2>&1; then
     exit 127
 fi
 
+# The real HOME is passed through to every test instance on purpose:
+# version-manager launchers (bob on macOS is one) locate their managed
+# Neovim through files under $HOME, and an empty throwaway HOME makes
+# them fail before Neovim even starts. Nothing in the test setup writes
+# to $HOME (all writable Neovim state lives under the XDG overrides),
+# and git is kept deterministic by pinning GIT_CONFIG_GLOBAL/NOSYSTEM
+# per environment (see run_nvim), so the user's global git configuration
+# can neither leak in nor break the probes.
+REAL_HOME="$HOME"
+
+# Fail fast if nvim itself does not run in the stripped environment, so
+# an incompatible executable is reported once, up front, instead of as
+# six mysterious per-suite failures.
+if ! env -i HOME="$REAL_HOME" PATH="$INSTANCE_PATH" "$NVIM_BIN" --version >/dev/null 2>&1; then
+    echo "ERROR: '$NVIM_BIN' does not run inside the stripped test environment." >&2
+    echo "       If it is a version-manager launcher that needs more of your" >&2
+    echo "       environment, point NVIM at the underlying nvim binary instead." >&2
+    exit 127
+fi
+
 # setup_env <name> <seed|fresh>
 # Creates $WORK_DIR/<name> with an isolated XDG tree, a disposable config
 # copy, and (for "seed") the plugin cache copied in. Prints the directory.
@@ -173,6 +199,11 @@ setup_env() {
     mkdir -p "$env_dir/home" \
         "$env_dir/config" "$env_dir/data" "$env_dir/state" "$env_dir/cache" \
         "$env_dir/empty-config" "$env_dir/empty-data" || return 1
+
+    # The per-environment git global config (pinned via GIT_CONFIG_GLOBAL
+    # in run_nvim): empty by default, sabotaged by the missing-dependency
+    # probe. Keeps clones independent of the user's real git configuration.
+    touch "$env_dir/home/gitconfig" || return 1
 
     # Disposable config copy: everything except the git directory and build
     # artifacts. tar is used for portability (GNU and BSD agree on these
@@ -205,14 +236,20 @@ setup_env() {
 }
 
 # run_nvim <env_dir> <nvim-args...>
-# One headless instance in a fully stripped environment. ANXIOUSVIM_CORE_ONLY
-# is deliberately NOT set: this runner tests the full plugin stack.
+# One headless instance in a fully stripped environment. HOME is passed
+# through (version-manager launchers like bob need it; see the note above
+# run_nvim's callers) while every writable Neovim path is an XDG override
+# inside the throwaway tree, and git reads only the per-environment global
+# config plus no system config. ANXIOUSVIM_CORE_ONLY is deliberately NOT
+# set: this runner tests the full plugin stack.
 run_nvim() {
     local env_dir="$1"
     shift
     env -i \
-        HOME="$env_dir/home" \
+        HOME="$REAL_HOME" \
         PATH="$INSTANCE_PATH" \
+        GIT_CONFIG_GLOBAL="$env_dir/home/gitconfig" \
+        GIT_CONFIG_NOSYSTEM=1 \
         XDG_CONFIG_HOME="$env_dir/config" \
         XDG_DATA_HOME="$env_dir/data" \
         XDG_STATE_HOME="$env_dir/state" \
@@ -335,9 +372,10 @@ echo
 echo "=== probe: missing-dependency ==="
 P4_ENV="$(setup_env probe-nodeps fresh)"
 P4_LOG="$WORK_DIR/probe-nodeps.log"
-# Sabotage git in the probe's HOME: every GitHub URL resolves to an
-# unreachable host, so no plugin can be cloned.
-cat >"$P4_ENV/home/.gitconfig" <<'EOF'
+# Sabotage git for this probe: every GitHub URL resolves to an unreachable
+# host, so no plugin can be cloned. The write goes to the per-environment
+# global config that run_nvim pins via GIT_CONFIG_GLOBAL.
+cat >"$P4_ENV/home/gitconfig" <<'EOF'
 [url "https://nonexistent.invalid/"]
 	insteadOf = https://github.com/
 EOF
