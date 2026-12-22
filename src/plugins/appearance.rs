@@ -1,7 +1,7 @@
 use crate::lua as bridge;
 use nvim_oxi::{
     self as oxi, api,
-    mlua::{Lua, Table},
+    mlua::Lua,
 };
 
 pub fn setup(lua: &Lua) -> oxi::Result<()> {
