@@ -97,8 +97,14 @@ esac
 
 TIMEOUT_BIN=""
 for candidate in timeout gtimeout; do
-    if command -v "$candidate" >/dev/null 2>&1; then
-        TIMEOUT_BIN="$candidate"
+    # Resolve to an ABSOLUTE path: the runner invokes this binary inside
+    # `env -i` with a stripped PATH, so a bare name would only work if it
+    # happened to live in one of the fixed stripped-PATH directories
+    # (true on Linux via /usr/bin, NOT on macOS where brew installs it
+    # under /opt/homebrew/... or another prefix).
+    resolved="$(command -v "$candidate" 2>/dev/null)" || resolved=""
+    if [ -n "$resolved" ]; then
+        TIMEOUT_BIN="$resolved"
         break
     fi
 done
@@ -151,8 +157,8 @@ INSTANCE_PATH="$(dirname "$TIMEOUT_BIN"):$(dirname "$(command -v "$NVIM_BIN")"):
 # environment the probes use (e.g. brew's coreutils living outside the
 # default PATH on macOS) - before any plugin cloning is attempted.
 if ! env -i PATH="$INSTANCE_PATH" "$TIMEOUT_BIN" 5 true >/dev/null 2>&1; then
-    echo "ERROR: '$TIMEOUT_BIN' ($("$TIMEOUT_BIN" --version 2>/dev/null | head -1 || echo unknown))" >&2
-    echo "       is not runnable inside the stripped test environment." >&2
+    echo "ERROR: '$TIMEOUT_BIN' is not runnable inside the stripped test environment." >&2
+    echo "       Stripped PATH: $INSTANCE_PATH" >&2
     echo "       Check that coreutils is installed (macOS: brew install coreutils)." >&2
     exit 127
 fi
