@@ -34,6 +34,16 @@ fn anxiousvim_native() -> oxi::Result<()> {
     // Register event handlers.
     autocmds::setup()?;
 
+        // Plugin subsystem.
+    let core_only = matches!(
+        std::env::var("ANXIOUSVIM_CORE_ONLY").as_deref(),
+        Ok("1")
+    );
+
+    if !core_only {
+        plugins::setup()?;
+    }
+
     // Mark successful initialisation.
     api::set_var("anxiousvim_native_loaded", true)?;
 
