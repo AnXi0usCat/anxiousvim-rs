@@ -1,5 +1,5 @@
 use nvim_oxi::{
-    self as oxi, api,
+    self as oxi,
     mlua::{Lua, Value},
 };
 
