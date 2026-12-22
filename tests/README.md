@@ -8,10 +8,14 @@ assertion helper, driven by a shell script.
 
 ```sh
 scripts/build.sh   # build + install lua/anxiousvim_native.so first
-scripts/test.sh
+scripts/test.sh    # core suites (plugin subsystem disabled)
+scripts/test-plugins.sh   # plugin integration suite (see below)
 ```
 
-The runner is executable from any working directory.
+The runners are executable from any working directory. `scripts/test.sh`
+exports `ANXIOUSVIM_CORE_ONLY=1`, so the core suites never clone or load
+third-party plugins; plugin behaviour is covered by
+`scripts/test-plugins.sh` in its own isolated environment.
 
 Requirements:
 
@@ -101,4 +105,6 @@ inherited environment cannot inject extra configuration.
 | `tests/rust_ftplugin_test.lua` | Rust buffer: filetype detection, `after/ftplugin/rust.lua` sourced, and four-space indentation that provably comes from *our* ftplugin — the built-in recommended Rust style is disabled (`g:rust_recommended_style = 0`), conflicting global (8-space, `noexpandtab`) and pre-existing local (2-space) defaults are established before the file is opened with `:edit`, and the `BufWritePost` autocmd printing `Saved:` is verified. See the methodology note at the top of the file. |
 | `tests/failure_probe.lua` | Negative control with one intentional assertion failure. The runner requires exit code exactly 1, the `HARNESS_DONE ... failed=1` marker, and the `FAIL: intentional failure` line — proving assertion failures propagate to the process exit code while timeouts/crashes do not slip through. |
 | `tests/native_test.lua` | Native Rust module (`anxiousvim_native`): load + `vim.g.anxiousvim_native_loaded` marker, the Chapter 1 option values the module must reproduce, registration and behaviour of `:HelloRust`/`:RustCount`/`:BufferGoat`/`:RustInfo` (including Rust-side counter state across invocations and the floating-window lifecycle with scratch-buffer cleanup), execution of the native `<Leader>rh`/`<Leader>ri` mappings via typeahead, and coexistence with the Lua-based configuration. Behavioural assertions only (message history, `maparg`, window config), no inspection of implementation strings. See `NATIVE.md` for the module itself. |
-| `scripts/test.sh` | Test runner (see above). |
+| `tests/plugin_test.lua` | Plugin subsystem (run by `scripts/test-plugins.sh`): both initialisation markers, every locked plugin checked out at its exact `lazy-lock.json` revision (no silent upgrades), rose-pine active as colorscheme, Telescope actually discovering files (picker entries polled into existence, hidden files excluded on the ripgrep backend), the neo-tree explorer rendering a directory, bufferline's highlight groups, a real terminal buffer from toggleterm, the undotree UI buffer, native Rust commands still working after the plugin phase, and the plugin key mappings with their descriptions. |
+| `scripts/test.sh` | Core test runner (see above). Exports `ANXIOUSVIM_CORE_ONLY=1`. |
+| `scripts/test-plugins.sh` | Plugin integration runner: disposable *copy* of the repository as the config app (the real repo is never written to), throwaway XDG tree via `env -i`, plugins restored from `lazy-lock.json`, and five failure-detection probes (assertion failure, process crash, startup error, missing dependencies, invalid lockfile), each verified in its own disposable environment. The real `HOME` is passed through so version-manager launchers (bob on macOS) can find their Neovim — nothing writes to it, and git only reads a pinned per-environment global config (`GIT_CONFIG_GLOBAL`, system config disabled). Seed fast/offline runs with `ANXIOUSVIM_PLUGIN_CACHE=/path/to/data-dir-containing-lazy`; without it every run clones all plugins from GitHub. Keep the workspace for debugging with `ANXIOUSVIM_KEEP_WORK=1`. |

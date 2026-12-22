@@ -122,25 +122,114 @@ fn bootstrap(lua: &Lua) -> oxi::Result<()> {
     Ok(())
 }
 
+/// Returns the directory name lazy.nvim uses for each plugin: the explicit
+/// `name` override, or the repository basename otherwise.
+fn plugin_dir_name(spec: &PluginSpec) -> &'static str {
+    match spec.name {
+        Some(name) => name,
+        None => repo_basename(spec.repo),
+    }
+}
+
+fn repo_basename(repo: &'static str) -> &'static str {
+    match repo.rfind('/') {
+        Some(idx) => &repo[idx + 1..],
+        None => repo,
+    }
+}
+
+/// Every directory expected under `<data>/lazy` once bootstrap succeeded:
+/// the top-level plugins plus all transitive dependencies.
+fn expected_plugin_dirs() -> Vec<&'static str> {
+    let mut dirs: Vec<&'static str> = Vec::new();
+
+    for spec in PLUGINS {
+        let push = |name: &'static str, dirs: &mut Vec<&'static str>| {
+            if !dirs.contains(&name) {
+                dirs.push(name);
+            }
+        };
+
+        push(plugin_dir_name(spec), &mut dirs);
+
+        for dep in spec.dependencies {
+            push(repo_basename(dep), &mut dirs);
+        }
+    }
+
+    dirs
+}
+
+/// lazy.nvim reports failed downloads through its own notifications rather
+/// than an error, so verify afterwards that every declared plugin actually
+/// landed on disk. A missing directory means the phase-2 `require`s below
+/// would fail with a cryptic module-not-found error instead.
+fn verify(lua: &Lua) -> oxi::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let functions: Table = vim.get("fn")?;
+
+    let stdpath: Function = functions.get("stdpath")?;
+
+    let data_dir: String = stdpath.call("data")?;
+
+    let lazy_dir = PathBuf::from(data_dir).join("lazy");
+
+    let missing: Vec<&str> = expected_plugin_dirs()
+        .iter()
+        .copied()
+        .filter(|name| !lazy_dir.join(name).is_dir())
+        .collect();
+
+    if !missing.is_empty() {
+        return Err(nvim_oxi::mlua::Error::RuntimeError(format!(
+            "plugins missing after bootstrap: {}. Check the network connection and restart Neovim to retry.",
+            missing.join(", ")
+        ))
+        .into());
+    }
+
+    Ok(())
+}
+
 pub fn setup(lua: &Lua) -> oxi::Result<()> {
     bootstrap(&lua)?;
 
     configure_manager(&lua)?;
 
+    verify(&lua)?;
+
     Ok(())
 }
 
 fn install(path: &std::path::Path) -> oxi::Result<()> {
-    if path.exists() {
-        return Err(nvim_oxi::mlua::Error::RuntimeError(format!(
-            "Incomplete lazy.nvim installation: {}",
-            path.display()
-        ))
-        .into());
+    // The parent directory is ours to create; `git clone` creates the target
+    // itself, so a failed clone must never leave a pre-created empty one.
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(nvim_oxi::mlua::Error::external)?;
     }
 
-    if let Some(path) = path.parent() {
-        fs::create_dir_all(path).map_err(nvim_oxi::mlua::Error::external)?;
+    if path.exists() {
+        // A leftover directory without a git checkout is debris from an
+        // earlier failed clone (git leaves a partial directory behind when
+        // the transfer breaks). Remove it so this retry can proceed; without
+        // this, every subsequent start would refuse to repair the state.
+        if !path.join(".git").exists() {
+            nvim_oxi::api::err_writeln(&format!(
+                "anxiousvim-rs: removing incomplete lazy.nvim directory: {}",
+                path.display()
+            ));
+
+            fs::remove_dir_all(path).map_err(nvim_oxi::mlua::Error::external)?;
+        } else {
+            return Err(nvim_oxi::mlua::Error::RuntimeError(format!(
+                "lazy.nvim checkout at {} is incomplete (lua/lazy/init.lua missing). Repair it with \
+                 'git -C {} checkout stable' or remove the directory and restart Neovim.",
+                path.display(),
+                path.display()
+            ))
+            .into());
+        }
     }
 
     let output = Command::new("git")
@@ -152,12 +241,25 @@ fn install(path: &std::path::Path) -> oxi::Result<()> {
         ])
         .arg(path)
         .output()
-        .map_err(nvim_oxi::mlua::Error::external)?;
+        .map_err(|err| {
+            nvim_oxi::mlua::Error::external(format!(
+                "failed to run 'git clone' for lazy.nvim: {err} (is git installed and on PATH?)"
+            ))
+        })?;
 
     if !output.status.success() {
+        // Remove the partial clone so the next start retries from scratch.
+        let _ = fs::remove_dir_all(path);
+
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+
+        let status = match output.status.code() {
+            Some(code) => format!("exit {code}"),
+            None => "terminated by signal".to_string(),
+        };
+
         return Err(nvim_oxi::mlua::Error::RuntimeError(format!(
-            "Failed to install lazy.nvim: {}",
-            String::from_utf8_lossy(&output.stderr)
+            "failed to clone lazy.nvim ({status}): {stderr}"
         ))
         .into());
     }

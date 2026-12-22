@@ -10,6 +10,10 @@
 #   - XDG_CONFIG_DIRS / XDG_DATA_DIRS are repointed at empty temp dirs
 #     and VIMINIT / EXINIT are unset, so inherited environment cannot
 #     inject additional configuration.
+#   - ANXIOUSVIM_CORE_ONLY=1 is exported, so the Rust configuration skips
+#     the plugin subsystem entirely: these suites test the core config and
+#     never clone or load third-party plugins. Plugin behaviour is covered
+#     by scripts/test-plugins.sh in its own isolated environment.
 #   - The repository is symlinked to $XDG_CONFIG_HOME/$NVIM_APPNAME,
 #     which makes it the Neovim config app: init.lua, plugin/ and
 #     after/ are loaded exactly as they would be for a real user, and
@@ -135,6 +139,9 @@ export NVIM_APPNAME="anxiousvim-test"
 unset VIMINIT EXINIT
 export XDG_CONFIG_DIRS="$WORK_DIR/empty-xdg-config"
 export XDG_DATA_DIRS="$WORK_DIR/empty-xdg-data"
+
+# Core suites must never download or load third-party plugins.
+export ANXIOUSVIM_CORE_ONLY=1
 
 if ! mkdir -p \
         "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" \
