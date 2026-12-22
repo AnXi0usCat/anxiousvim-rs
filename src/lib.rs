@@ -15,6 +15,16 @@ use nvim_oxi::{
 
 #[nvim_oxi::plugin]
 fn anxiousvim_native() -> oxi::Result<()> {
+    match setup() {
+        Ok(()) => Ok(()),
+        Err(err) => {
+            api::err_writeln(&format!("anxiousvim-rs: {err}"));
+            Ok(())
+        }
+    }
+}
+
+fn setup() -> oxi::Result<()> {
     // Establish global configuration first.
     api::set_var("mapleader", " ")?;
     api::set_var("maplocalleader", " ")?;
