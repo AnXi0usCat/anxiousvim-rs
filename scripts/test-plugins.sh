@@ -140,9 +140,22 @@ else
     trap 'rm -rf "$WORK_DIR"' EXIT
 fi
 
-# PATH handed to every env -i instance: nvim's directory plus the usual
-# system paths (git lives in one of them on every supported platform).
-INSTANCE_PATH="$(dirname "$(command -v "$NVIM_BIN")"):/usr/local/bin:/usr/bin:/bin"
+# PATH handed to every env -i instance. It must contain the resolved
+# timeout binary's directory (on macOS brew installs it under
+# /opt/homebrew/bin or /usr/local/bin, which are not in a default
+# stripped PATH), nvim's directory, and the usual system paths (git
+# lives in one of them on every supported platform).
+INSTANCE_PATH="$(dirname "$TIMEOUT_BIN"):$(dirname "$(command -v "$NVIM_BIN")"):/usr/local/bin:/usr/bin:/bin"
+
+# Fail fast if the timeout binary is not runnable inside the stripped
+# environment the probes use (e.g. brew's coreutils living outside the
+# default PATH on macOS) - before any plugin cloning is attempted.
+if ! env -i PATH="$INSTANCE_PATH" "$TIMEOUT_BIN" 5 true >/dev/null 2>&1; then
+    echo "ERROR: '$TIMEOUT_BIN' ($("$TIMEOUT_BIN" --version 2>/dev/null | head -1 || echo unknown))" >&2
+    echo "       is not runnable inside the stripped test environment." >&2
+    echo "       Check that coreutils is installed (macOS: brew install coreutils)." >&2
+    exit 127
+fi
 
 # setup_env <name> <seed|fresh>
 # Creates $WORK_DIR/<name> with an isolated XDG tree, a disposable config
@@ -274,11 +287,15 @@ run_nvim "$P2_ENV" --headless -i NONE -n \
     -c "lua dofile([[$WORK_DIR/probe_crash.lua]])" \
     -c 'cquit 1' >"$P2_LOG" 2>&1
 P2_STATUS=$?
-if [ "$P2_STATUS" -ne 0 ] && [ "$P2_STATUS" -ne 1 ] \
+# A real crash shows up as death by signal (exit >= 128, e.g. 134 for
+# SIGABRT). 124 (timeout) and 127 (executable not found) are infrastructure
+# failures, NOT crash detections - the whole point of this probe is that
+# the runner never confuses them with a detected crash.
+if [ "$P2_STATUS" -ge 128 ] \
     && ! grep -q '^HARNESS_DONE' "$P2_LOG"; then
-    probe_result "probe: crash-exit" 1 "abnormal exit $P2_STATUS, no completion marker"
+    probe_result "probe: crash-exit" 1 "signal exit $P2_STATUS (>=128), no completion marker"
 else
-    probe_result "probe: crash-exit" 0 "exit $P2_STATUS or marker present; crash not distinguished"
+    probe_result "probe: crash-exit" 0 "exit $P2_STATUS is not a signal death (or marker present); crash not distinguished"
 fi
 
 # --- Probe 3: startup errors are detected --------------------------------------
@@ -347,11 +364,14 @@ run_nvim "$P5_ENV" --headless -i NONE -n \
     -c "lua dofile([[$REPO_ROOT/tests/plugin_test.lua]])" \
     -c 'cquit 1' >"$P5_LOG" 2>&1
 P5_STATUS=$?
-if [ "$P5_STATUS" -ne 0 ] \
-    && ! grep -qE '^HARNESS_DONE plugins passed=[0-9]+ failed=0$' "$P5_LOG"; then
+# The suite must have actually run and rejected the lockfile: 0 (accepted),
+# 124 (timeout) and 127 (infrastructure) do not count, and the log must
+# carry failure evidence rather than just any non-zero exit.
+if [ "$P5_STATUS" -ne 0 ] && [ "$P5_STATUS" -ne 124 ] && [ "$P5_STATUS" -ne 127 ] \
+    && grep -qE 'FAIL:|HARNESS_DONE plugins passed=[0-9]+ failed=[1-9]|Error detected while processing' "$P5_LOG"; then
     probe_result "probe: invalid-lockfile" 1 "suite rejected the bogus lockfile (exit $P5_STATUS)"
 else
-    probe_result "probe: invalid-lockfile" 0 "bogus lockfile accepted (exit $P5_STATUS)"
+    probe_result "probe: invalid-lockfile" 0 "bogus lockfile not provably rejected (exit $P5_STATUS)"
 fi
 
 # --- Summary --------------------------------------------------------------------
