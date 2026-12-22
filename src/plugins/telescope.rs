@@ -1,6 +1,7 @@
 use nvim_oxi::{
     self as oxi,
-    mlua::{Lua, Value},
+    api::{self, opts::SetKeymapOpts, types::Mode},
+    mlua::{self, Function, Lua, Table, Value},
 };
 
 use crate::{keymaps, lua as bridge};
@@ -81,5 +82,59 @@ fn setup_keymaps() -> oxi::Result<()> {
     for (lhs, rhs, description) in mappings {
         keymaps::normal(lhs, rhs, description)?;
     }
+
+    register_grep_string()?;
+
     Ok(())
+}
+
+fn register_grep_string() -> oxi::Result<()> {
+    let opts = SetKeymapOpts::builder()
+        .noremap(true)
+        .silent(true)
+        .desc("Grep for a custom string")
+        .callback(|()| {
+            let lua = oxi::mlua::lua();
+
+            let Ok(query) = prompt(&lua, "Grep > ") else {
+                oxi::print!("<leader>fs: failed to read the search string");
+                return;
+            };
+
+            // `<Esc>` and an empty answer both cancel the search.
+            if query.is_empty() {
+                return;
+            }
+
+            if let Err(err) = grep_string(&lua, &query) {
+                oxi::print!("<leader>fs: {err}");
+            }
+        })
+        .build();
+
+    api::set_keymap(Mode::Normal, "<leader>fs", "", &opts)?;
+
+    Ok(())
+}
+
+fn prompt(lua: &Lua, text: &str) -> mlua::Result<String> {
+    let vim: Table = lua.globals().get("vim")?;
+    let fns: Table = vim.get("fn")?;
+    let input: Function = fns.get("input")?;
+
+    match input.call::<Value>(text)? {
+        Value::String(query) => Ok(query.to_string_lossy()),
+        // Cancelling the prompt yields a non-string value.
+        _ => Ok(String::new()),
+    }
+}
+
+fn grep_string(lua: &Lua, query: &str) -> mlua::Result<()> {
+    let builtin = bridge::require(lua, "telescope.builtin")?;
+    let grep_string: Function = builtin.get("grep_string")?;
+
+    let opts = lua.create_table()?;
+    opts.set("search", query)?;
+
+    grep_string.call::<()>(opts)
 }
