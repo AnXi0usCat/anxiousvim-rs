@@ -47,6 +47,11 @@
 #                           must never crash the editor).
 #   5. invalid-lockfile   - a lockfile pointing at a nonexistent commit
 #                           must make the suite fail, not silently pass.
+#                           Always seeded from existing checkouts (via
+#                           ANXIOUSVIM_PLUGIN_CACHE or the main suite's
+#                           installation): on a fresh install lazy.nvim
+#                           re-resolves and rewrites bogus lock entries,
+#                           which would mask the rejection.
 #
 # Usage: scripts/test-plugins.sh   (runnable from any working directory)
 # Requirements:
@@ -189,6 +194,19 @@ if ! env -i HOME="$REAL_HOME" PATH="$INSTANCE_PATH" "$NVIM_BIN" --version >/dev/
     exit 127
 fi
 
+# seed_plugins <env_dir> <source>
+# Copies a plugin tree into the environment's throwaway data dir. The
+# source may be a directory containing lazy/ (e.g. a $XDG_DATA_HOME/
+# $NVIM_APPNAME) or the lazy/ directory itself.
+seed_plugins() {
+    local env_dir="$1" src="$2"
+    if [ -d "$src/lazy" ]; then
+        src="$src/lazy"
+    fi
+    mkdir -p "$env_dir/data/$NVIM_APPNAME" &&
+        cp -R "$src" "$env_dir/data/$NVIM_APPNAME/lazy"
+}
+
 # setup_env <name> <seed|fresh>
 # Creates $WORK_DIR/<name> with an isolated XDG tree, a disposable config
 # copy, and (for "seed") the plugin cache copied in. Prints the directory.
@@ -221,13 +239,8 @@ setup_env() {
     fi
 
     if [ "$seeding" = "seed" ] && [ -n "${ANXIOUSVIM_PLUGIN_CACHE:-}" ]; then
-        local src="$ANXIOUSVIM_PLUGIN_CACHE"
-        if [ -d "$src/lazy" ]; then
-            src="$src/lazy"
-        fi
-        mkdir -p "$env_dir/data/$NVIM_APPNAME" || return 1
-        if ! cp -R "$src" "$env_dir/data/$NVIM_APPNAME/lazy"; then
-            echo "ERROR: failed to seed plugins from $src" >&2
+        if ! seed_plugins "$env_dir" "$ANXIOUSVIM_PLUGIN_CACHE"; then
+            echo "ERROR: failed to seed plugins from $ANXIOUSVIM_PLUGIN_CACHE" >&2
             return 1
         fi
     fi
@@ -391,31 +404,58 @@ else
 fi
 
 # --- Probe 5: an invalid lockfile is detected ----------------------------------
+#
+# This probe must run against EXISTING checkouts. On a fresh install
+# lazy.nvim re-resolves a lock entry whose commit does not exist and
+# rewrites the lockfile to the revision it actually checked out, so the
+# suite would legitimately end in a consistent state and pass - the
+# invalid lock would be silently repaired instead of rejected. With
+# existing checkouts the locked-revision checkout fails outright and the
+# suite's revision check rejects the mismatch. Seed source: explicit
+# ANXIOUSVIM_PLUGIN_CACHE, else the plugin tree the main suite just
+# installed.
 
 echo
 echo "=== probe: invalid-lockfile ==="
-P5_ENV="$(setup_env probe-lock seed)"
-P5_LOG="$WORK_DIR/probe-lock.log"
-# Point telescope.nvim at a commit that exists nowhere.
-LOCKFILE="$P5_ENV/config/$NVIM_APPNAME/lazy-lock.json"
-awk '{
-    if ($0 ~ /"telescope\.nvim"/) {
-        sub(/"commit": *"[0-9a-fA-F]+"/, "\"commit\": \"0000000000000000000000000000000000000000\"")
-    }
-    print
-}' "$LOCKFILE" >"$LOCKFILE.tmp" && mv "$LOCKFILE.tmp" "$LOCKFILE"
-run_nvim "$P5_ENV" --headless -i NONE -n \
-    -c "lua dofile([[$REPO_ROOT/tests/plugin_test.lua]])" \
-    -c 'cquit 1' >"$P5_LOG" 2>&1
-P5_STATUS=$?
-# The suite must have actually run and rejected the lockfile: 0 (accepted),
-# 124 (timeout) and 127 (infrastructure) do not count, and the log must
-# carry failure evidence rather than just any non-zero exit.
-if [ "$P5_STATUS" -ne 0 ] && [ "$P5_STATUS" -ne 124 ] && [ "$P5_STATUS" -ne 127 ] \
-    && grep -qE 'FAIL:|HARNESS_DONE plugins passed=[0-9]+ failed=[1-9]|Error detected while processing' "$P5_LOG"; then
-    probe_result "probe: invalid-lockfile" 1 "suite rejected the bogus lockfile (exit $P5_STATUS)"
+P5_SEED_SRC=""
+if [ -n "${ANXIOUSVIM_PLUGIN_CACHE:-}" ]; then
+    P5_SEED_SRC="$ANXIOUSVIM_PLUGIN_CACHE"
+elif [ -d "$WORK_DIR/main/data/$NVIM_APPNAME/lazy" ]; then
+    P5_SEED_SRC="$WORK_DIR/main/data/$NVIM_APPNAME"
+fi
+
+if [ -z "$P5_SEED_SRC" ]; then
+    probe_result "probe: invalid-lockfile" 0 \
+        "no plugin tree to seed from (main suite installed nothing and ANXIOUSVIM_PLUGIN_CACHE is unset)"
 else
-    probe_result "probe: invalid-lockfile" 0 "bogus lockfile not provably rejected (exit $P5_STATUS)"
+    P5_ENV="$(setup_env probe-lock fresh)"
+    if ! seed_plugins "$P5_ENV" "$P5_SEED_SRC"; then
+        probe_result "probe: invalid-lockfile" 0 "failed to seed plugins from $P5_SEED_SRC"
+    else
+        P5_LOG="$WORK_DIR/probe-lock.log"
+        # Point telescope.nvim at a commit that exists nowhere.
+        LOCKFILE="$P5_ENV/config/$NVIM_APPNAME/lazy-lock.json"
+        awk '{
+            if ($0 ~ /"telescope\.nvim"/) {
+                sub(/"commit": *"[0-9a-fA-F]+"/, "\"commit\": \"0000000000000000000000000000000000000000\"")
+            }
+            print
+        }' "$LOCKFILE" >"$LOCKFILE.tmp" && mv "$LOCKFILE.tmp" "$LOCKFILE"
+        run_nvim "$P5_ENV" --headless -i NONE -n \
+            -c "lua dofile([[$REPO_ROOT/tests/plugin_test.lua]])" \
+            -c 'cquit 1' >"$P5_LOG" 2>&1
+        P5_STATUS=$?
+        # The suite must have actually run and rejected the lockfile: 0
+        # (accepted), 124 (timeout) and 127 (infrastructure) do not count,
+        # and the log must carry failure evidence rather than just any
+        # non-zero exit.
+        if [ "$P5_STATUS" -ne 0 ] && [ "$P5_STATUS" -ne 124 ] && [ "$P5_STATUS" -ne 127 ] \
+            && grep -qE 'FAIL:|HARNESS_DONE plugins passed=[0-9]+ failed=[1-9]|Error detected while processing' "$P5_LOG"; then
+            probe_result "probe: invalid-lockfile" 1 "suite rejected the bogus lockfile (exit $P5_STATUS)"
+        else
+            probe_result "probe: invalid-lockfile" 0 "bogus lockfile not provably rejected (exit $P5_STATUS)"
+        fi
+    fi
 fi
 
 # --- Summary --------------------------------------------------------------------
