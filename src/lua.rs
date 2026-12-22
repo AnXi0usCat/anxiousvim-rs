@@ -1,5 +1,4 @@
 use nvim_oxi::{
-    self as oxi,
     mlua::{self, Function, Lua, Table},
 };
 
