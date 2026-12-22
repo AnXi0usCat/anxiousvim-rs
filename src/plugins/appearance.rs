@@ -6,6 +6,8 @@ use nvim_oxi::{
 
 pub fn setup(lua: &Lua) -> oxi::Result<()> {
     configure_colorscheme(lua)?;
+    configure_bufferline(lua)?;
+
     Ok(())
 }
 
