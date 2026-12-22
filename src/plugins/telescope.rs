@@ -6,7 +6,13 @@ use nvim_oxi::{
 use crate::{ lua as bridge, keymaps};
 
 pub fn setup(lua: &Lua) -> oxi::Result<()> {
+    configure(lua)?;
+    setup_keymaps(lua)?;
 
+    Ok(())
+}
+
+fn configure(lua: &Lua) -> oxi::Result<()> {
     let actions = bridge::require(lua, "telescope.actions")?;
     let next: Value = actions.get("move_selection_next")?;
     let previous: Value = actions.get("move_selection_previous")?;
@@ -36,5 +42,10 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
 
     bridge::setup_plugin(lua, "telescope", opts)?;
 
+    Ok(())
+}
+
+
+fn setup_keymaps(lua: &Lua) -> oxi::Result<()> {
     Ok(())
 }
