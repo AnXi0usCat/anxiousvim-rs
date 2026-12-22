@@ -9,4 +9,11 @@ crate-type = ["cdylib"]
 
 [dependencies]
 nvim-oxi = { version = "=0.6.0", features = ["neovim-0-11", "mlua"] }
+# LOAD-BEARNING, do not remove: this pins mlua to the exact version
+# nvim-oxi re-exports, with the luajit+module features the native module
+# needs. Without the pin, Cargo can resolve a second, mismatched mlua
+# copy alongside nvim_oxi::mlua, and the resulting duplicate LuaJIT
+# bindings crash at the FFI boundary (this is what caused the original
+# startup segfault; the pin is what fixed it). The direct dependency is
+# only referenced through nvim_oxi::mlua's re-export - that is intended.
 mlua = { version = "=0.10.5", features = ["luajit", "module"] }
