@@ -1,6 +1,7 @@
 mod appearance;
 mod explorer;
 mod manager;
+mod mason;
 mod telescope;
 mod terminal;
 
@@ -19,6 +20,7 @@ pub fn setup() -> oxi::Result<()> {
     telescope::setup(&lua)?;
     explorer::setup(&lua)?;
     terminal::setup(&lua)?;
+    mason::setup(&lua)?;
 
     // Plugins without a setup() function.
     keymaps::normal(
