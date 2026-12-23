@@ -44,11 +44,8 @@ fn setup() -> oxi::Result<()> {
     // Register event handlers.
     autocmds::setup()?;
 
-        // Plugin subsystem.
-    let core_only = matches!(
-        std::env::var("ANXIOUSVIM_CORE_ONLY").as_deref(),
-        Ok("1")
-    );
+    // Plugin subsystem.
+    let core_only = matches!(std::env::var("ANXIOUSVIM_CORE_ONLY").as_deref(), Ok("1"));
 
     if !core_only {
         plugins::setup()?;

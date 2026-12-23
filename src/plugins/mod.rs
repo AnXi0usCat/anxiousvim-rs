@@ -1,16 +1,13 @@
 mod appearance;
 mod explorer;
 mod manager;
+mod mason;
 mod telescope;
 mod terminal;
 
 use crate::keymaps;
 
-use nvim_oxi::{
-    self as oxi,
-    api,
-    mlua,
-};
+use nvim_oxi::{self as oxi, api, mlua};
 
 pub fn setup() -> oxi::Result<()> {
     let lua = mlua::lua();
@@ -23,6 +20,7 @@ pub fn setup() -> oxi::Result<()> {
     telescope::setup(&lua)?;
     explorer::setup(&lua)?;
     terminal::setup(&lua)?;
+    mason::setup(&lua)?;
 
     // Plugins without a setup() function.
     keymaps::normal(
@@ -31,10 +29,7 @@ pub fn setup() -> oxi::Result<()> {
         "Toggle undo history",
     )?;
 
-    api::set_var(
-        "anxiousvim_plugins_configured",
-        true,
-    )?;
+    api::set_var("anxiousvim_plugins_configured", true)?;
 
     Ok(())
 }
