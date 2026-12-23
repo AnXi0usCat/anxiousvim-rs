@@ -48,13 +48,6 @@ fn setup() -> oxi::Result<()> {
     let core_only = matches!(std::env::var("ANXIOUSVIM_CORE_ONLY").as_deref(), Ok("1"));
 
     if core_only {
-        // ANXIOUSVIM_CORE_ONLY exists for the core test suite (which sets it
-        // inside its own process). If it leaks into an interactive shell, the
-        // plugin subsystem is skipped silently, so warn loudly instead.
-        // Use a highlighted echo (not err_writeln): the warning is visible in
-        // the message area and recorded in :messages, but must not masquerade
-        // as an error -- scripts/test.sh runs with this variable set and its
-        // startup-smoke suite rejects any "Error detected" during startup.
         let _ = api::echo(
             [(
                 "anxiousvim-rs: ANXIOUSVIM_CORE_ONLY=1 is set; plugin subsystem \
