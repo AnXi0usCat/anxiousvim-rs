@@ -1,12 +1,6 @@
-use nvim_oxi::{
-    self as oxi,
-    mlua::Lua,
-};
+use nvim_oxi::{self as oxi, mlua::Lua};
 
-use crate::{
-    keymaps,
-    lua as bridge,
-};
+use crate::{keymaps, lua as bridge};
 
 pub fn setup(lua: &Lua) -> oxi::Result<()> {
     configure(lua)?;
@@ -35,10 +29,7 @@ fn configure(lua: &Lua) -> oxi::Result<()> {
     filesystem.set("follow_current_file", follow)?;
     filesystem.set("filtered_items", filtered)?;
 
-    filesystem.set(
-        "hijack_netrw_behavior",
-        "disabled",
-    )?;
+    filesystem.set("hijack_netrw_behavior", "disabled")?;
 
     let opts = lua.create_table()?;
 
@@ -59,11 +50,7 @@ fn register_keymaps() -> oxi::Result<()> {
         "Toggle file explorer",
     )?;
 
-    keymaps::normal(
-        "<leader>o",
-        "<cmd>Neotree focus<CR>",
-        "Focus file explorer",
-    )?;
+    keymaps::normal("<leader>o", "<cmd>Neotree focus<CR>", "Focus file explorer")?;
 
     Ok(())
 }

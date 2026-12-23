@@ -1,7 +1,4 @@
-use nvim_oxi::{
-    self as oxi,
-    mlua::Lua,
-};
+use nvim_oxi::{self as oxi, mlua::Lua};
 
 use crate::lua as bridge;
 

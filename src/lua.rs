@@ -1,6 +1,4 @@
-use nvim_oxi::{
-    mlua::{self, Function, Lua, Table},
-};
+use nvim_oxi::mlua::{self, Function, Lua, Table};
 
 pub fn require(lua: &Lua, name: &str) -> mlua::Result<Table> {
     let require: Function = lua.globals().get("require")?;
