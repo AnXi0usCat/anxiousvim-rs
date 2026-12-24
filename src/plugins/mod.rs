@@ -22,6 +22,7 @@ pub fn setup() -> oxi::Result<()> {
     explorer::setup(&lua)?;
     terminal::setup(&lua)?;
     mason::setup(&lua)?;
+    lsp::setup(&lua)?;
 
     // Plugins without a setup() function.
     keymaps::normal(
