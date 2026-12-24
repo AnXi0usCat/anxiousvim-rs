@@ -11,6 +11,7 @@ mod ui;
 use nvim_oxi::{
     self as oxi,
     api::{self},
+    schedule,
 };
 
 #[nvim_oxi::plugin]
@@ -47,7 +48,26 @@ fn setup() -> oxi::Result<()> {
     // Plugin subsystem.
     let core_only = matches!(std::env::var("ANXIOUSVIM_CORE_ONLY").as_deref(), Ok("1"));
 
-    if !core_only {
+    if core_only {
+        // Set in-process by the core test suite; warn when it leaks into an
+        // interactive shell. Headless must echo immediately: a deferred echo
+        // fires after the harness's final anchored marker and fails every suite.
+        const WARNING: &str = "anxiousvim-rs: ANXIOUSVIM_CORE_ONLY=1 is set; plugin subsystem \
+             skipped (no LSP, completion, snippets, treesitter, :Mason). \
+             Unset the variable for full functionality.";
+        let warn = || {
+            api::echo(
+                [(WARNING, Some("WarningMsg"))],
+                true,
+                &api::opts::EchoOpts::builder().build(),
+            )
+        };
+        if std::env::args().any(|arg| arg == "--headless") {
+            let _ = warn();
+        } else {
+            schedule(move |()| warn());
+        }
+    } else {
         plugins::setup()?;
     }
 
