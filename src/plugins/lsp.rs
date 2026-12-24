@@ -14,6 +14,7 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
 
     configure_rust_analyzer(lua, &config)?;
     configure_pyright(lua, &config)?;
+    configure_diagnostics(lua)?;
 
     enable.call::<()>("rust_analyzer")?;
     enable.call::<()>("pyright")?;
@@ -66,6 +67,37 @@ fn configure_pyright(lua: &Lua, config: &Table) -> oxi::Result<()> {
     opts.set("settings", settings)?;
 
     config.call::<()>(("pyright", opts))?;
+
+    Ok(())
+}
+
+fn configure_diagnostics(lua: &Lua) -> oxi::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let diagnostic: Table = vim.get("diagnostic")?;
+    let config: Function = diagnostic.get("config")?;
+
+    let virtual_text = lua.create_table()?;
+
+    virtual_text.set("spacing", 2)?;
+    virtual_text.set("prefix", "●")?;
+
+    let float = lua.create_table()?;
+
+    float.set("border", "rounded")?;
+    float.set("source", "if_many")?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("virtual_text", virtual_text)?;
+    opts.set("virtual_lines", false)?;
+    opts.set("signs", true)?;
+    opts.set("underline", true)?;
+    opts.set("severity_sort", true)?;
+    opts.set("update_in_insert", false)?;
+    opts.set("float", float)?;
+
+    config.call::<()>(opts)?;
 
     Ok(())
 }
