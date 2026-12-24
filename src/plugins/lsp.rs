@@ -21,10 +21,7 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
     Ok(())
 }
 
-fn configure_rust_analyzer(
-    lua: &Lua,
-    config: &Table,
-) -> oxi::Result<()> {
+fn configure_rust_analyzer(lua: &Lua, config: &Table) -> oxi::Result<()> {
     let cargo = lua.create_table()?;
 
     cargo.set("features", "all")?;
