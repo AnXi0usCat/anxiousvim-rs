@@ -4,6 +4,7 @@ mod manager;
 mod mason;
 mod telescope;
 mod terminal;
+mod lsp;
 
 use crate::keymaps;
 
