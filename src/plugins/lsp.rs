@@ -13,8 +13,10 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
     let enable: Function = lsp.get("enable")?;
 
     configure_rust_analyzer(lua, &config)?;
-    enable.call::<()>("rust_analyzer")?;
+    configure_pyright(lua, &config)?;
 
+    enable.call::<()>("rust_analyzer")?;
+    enable.call::<()>("pyright")?;
 
     Ok(())
 }
@@ -46,6 +48,27 @@ fn configure_rust_analyzer(
     opts.set("settings", settings)?;
 
     config.call::<()>(("rust_analyzer", opts))?;
+
+    Ok(())
+}
+
+fn configure_pyright(lua: &Lua, config: Table) -> oxi::Result<()> {
+    let analysis = lua.create_table()?;
+    analysis.set("autoSearchPaths", true)?;
+    analysis.set("useLibraryCodeForTypes", true)?;
+    analysis.set("diagnosticMode", "worlspace")?;
+    analysis.set("typeCheckingMode", "basic")?;
+
+    let python = lua.create_table()?;
+    python.set("analysis", analysis)?;
+
+    let settings = lua.create_table()?;
+    settings.set("python", python)?;
+
+    let opts = lua.create_table()?;
+    opts.set("settings", settings)?;
+
+    config.call::<()>(("pyright", opts))?;
 
     Ok(())
 }
