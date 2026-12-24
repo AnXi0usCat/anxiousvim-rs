@@ -10,7 +10,7 @@ mod ui;
 
 use nvim_oxi::{
     self as oxi,
-    api::{self},
+    api::{self}, schedule
 };
 
 #[nvim_oxi::plugin]
@@ -48,16 +48,16 @@ fn setup() -> oxi::Result<()> {
     let core_only = matches!(std::env::var("ANXIOUSVIM_CORE_ONLY").as_deref(), Ok("1"));
 
     if core_only {
-        let _ = api::echo(
-            [(
-                "anxiousvim-rs: ANXIOUSVIM_CORE_ONLY=1 is set; plugin subsystem \
-                 skipped (no LSP, completion, snippets, treesitter, :Mason). \
-                 Unset the variable for full functionality.",
-                Some("WarningMsg"),
-            )],
-            true,
-            &api::opts::EchoOpts::builder().build(),
-        );
+        const WARNING: &str = "anxiousvim-rs: ANXIOUSVIM_CORE_ONLY=1 is set; plugin subsystem \
+             skipped (no LSP, completion, snippets, treesitter, :Mason). \
+             Unset the variable for full functionality.";
+        schedule(|()| {
+            api::echo(
+                [(WARNING, Some("ErrorMsg"))],
+                true,
+                &api::opts::EchoOpts::builder().build(),
+            )
+        });
     } else {
         plugins::setup()?;
     }
