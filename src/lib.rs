@@ -53,7 +53,7 @@ fn setup() -> oxi::Result<()> {
              Unset the variable for full functionality.";
         schedule(|()| {
             api::echo(
-                [(WARNING, Some("ErrorMsg"))],
+                [(WARNING, Some("WarningMsg"))],
                 true,
                 &api::opts::EchoOpts::builder().build(),
             )
