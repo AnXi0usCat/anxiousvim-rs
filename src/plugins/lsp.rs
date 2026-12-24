@@ -52,7 +52,7 @@ fn configure_rust_analyzer(
     Ok(())
 }
 
-fn configure_pyright(lua: &Lua, config: Table) -> oxi::Result<()> {
+fn configure_pyright(lua: &Lua, config: &Table) -> oxi::Result<()> {
     let analysis = lua.create_table()?;
     analysis.set("autoSearchPaths", true)?;
     analysis.set("useLibraryCodeForTypes", true)?;
