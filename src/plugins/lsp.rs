@@ -176,9 +176,6 @@ fn register_lsp_mappings(lua: &Lua, bufnr: i32, client: &Table) -> nvim_oxi::mlu
     let lsp: Table = vim.get("lsp")?;
     let buf: Table = lsp.get("buf")?;
 
-    // Each mapping is registered only if the attaching server supports the
-    // method, so a buffer ends up with the union of every attached server's
-    // capabilities (e.g. navigation from one server, formatting from another).
     let mappings = [
         (
             "gd",
