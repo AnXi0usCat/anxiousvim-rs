@@ -15,6 +15,7 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
     configure_rust_analyzer(lua, &config)?;
     configure_pyright(lua, &config)?;
     configure_diagnostics(lua)?;
+    register_attach_handler(lua)?;
 
     enable.call::<()>("rust_analyzer")?;
     enable.call::<()>("pyright")?;
@@ -98,6 +99,100 @@ fn configure_diagnostics(lua: &Lua) -> oxi::Result<()> {
     opts.set("float", float)?;
 
     config.call::<()>(opts)?;
+
+    Ok(())
+}
+
+fn buffer_map(
+    lua: &Lua,
+    bufnr: i32,
+    mode: &str,
+    lhs: &str,
+    action: Function,
+    desc: &str,
+) -> mlua::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let keymap: Table = vim.get("keymap")?;
+    let set: Function = keymap.get("set")?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("buffer", bufnr)?;
+    opts.set("silent", true)?;
+    opts.set("desc", desc)?;
+
+    set.call::<()>((mode, lhs, action, opts))?;
+    Ok(())
+}
+
+fn register_attach_handler(lua: &Lua) -> oxi::Result<()> {
+    let vim = bridge::vim(lua)?;
+    let api: Table = vim.get("api")?;
+
+    let create_group: Function = api.get("nvim_create_augroup")?;
+
+    let group_opts = lua.create_table()?;
+    group_opts.set("clear", true)?;
+
+    let group_id: i32 = create_group.call(("AnxiousVimLsp", group_opts))?;
+
+    let create_autocmd: Function = api.get("nvim_create_autocmd")?;
+
+    let callback = lua.create_function(|lua, event: Table| {
+        let bufnr: i32 = event.get("buf")?;
+
+        register_lsp_mappings(lua, bufnr)?;
+
+        Ok(())
+    })?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("group", group_id)?;
+    opts.set("desc", "Register buffer-local LSP mappings")?;
+    opts.set("callback", callback)?;
+
+    let _: i32 = create_autocmd.call(("LspAttach", opts))?;
+
+    Ok(())
+}
+
+fn register_lsp_mappings(lua: &Lua, bufnr: i32) -> nvim_oxi::mlua::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let lsp: Table = vim.get("lsp")?;
+    let buf: Table = lsp.get("buf")?;
+
+    let mappings = [
+        ("gd", "definition", "Go to definition"),
+        ("gD", "declaration", "Go to declaration"),
+        ("gi", "implementation", "Go to implementation"),
+        ("gr", "references", "Find references"),
+        ("K", "hover", "Show documentation"),
+        ("<leader>rn", "rename", "Rename symbol"),
+        ("<leader>ca", "code_action", "Code action"),
+        ("<leader>sh", "signature_help", "Signature help"),
+    ];
+
+    for (lhs, function, desc) in mappings {
+        let action: Function = buf.get(function)?;
+
+        buffer_map(lua, bufnr, "n", lhs, action, desc)?;
+    }
+
+    let diagnostic: Table = vim.get("diagnostic")?;
+
+    let open_float: Function = diagnostic.get("open_float")?;
+
+    buffer_map(
+        lua,
+        bufnr,
+        "n",
+        "<leader>d",
+        open_float,
+        "Show diagnostic details",
+    )?;
 
     Ok(())
 }
