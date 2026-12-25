@@ -71,4 +71,3 @@ fn regsiter_highlight_on_yank_event() -> oxi::Result<()> {
     api::create_autocmd(["TextYankPost"], &opts)?;
     Ok(())
 }
-

@@ -15,6 +15,7 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
     configure_rust_analyzer(lua, &config)?;
     configure_pyright(lua, &config)?;
     configure_diagnostics(lua)?;
+    register_attach_handler(lua)?;
 
     enable.call::<()>("rust_analyzer")?;
     enable.call::<()>("pyright")?;
@@ -157,6 +158,41 @@ fn register_attach_handler(lua: &Lua) -> oxi::Result<()> {
     Ok(())
 }
 
-fn register_lsp_mappings(lua: &Lua, bufnr: i32) -> mlua::Result<()> {
+fn register_lsp_mappings(lua: &Lua, bufnr: i32) -> nvim_oxi::mlua::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let lsp: Table = vim.get("lsp")?;
+    let buf: Table = lsp.get("buf")?;
+
+    let mappings = [
+        ("gd", "definition", "Go to definition"),
+        ("gD", "declaration", "Go to declaration"),
+        ("gi", "implementation", "Go to implementation"),
+        ("gr", "references", "Find references"),
+        ("K", "hover", "Show documentation"),
+        ("<leader>rn", "rename", "Rename symbol"),
+        ("<leader>ca", "code_action", "Code action"),
+        ("<leader>sh", "signature_help", "Signature help"),
+    ];
+
+    for (lhs, function, desc) in mappings {
+        let action: Function = buf.get(function)?;
+
+        buffer_map(lua, bufnr, "n", lhs, action, desc)?;
+    }
+
+    let diagnostic: Table = vim.get("diagnostic")?;
+
+    let open_float: Function = diagnostic.get("open_float")?;
+
+    buffer_map(
+        lua,
+        bufnr,
+        "n",
+        "<leader>d",
+        open_float,
+        "Show diagnostic details",
+    )?;
+
     Ok(())
 }
