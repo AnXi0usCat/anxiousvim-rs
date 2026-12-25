@@ -101,3 +101,26 @@ fn configure_diagnostics(lua: &Lua) -> oxi::Result<()> {
 
     Ok(())
 }
+
+fn buffer_map(
+    lua: &Lua,
+    bufnr: i32,
+    mode: &str,
+    lhs: &str,
+    action: Function,
+    desc: &str,
+) -> mlua::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let keymap: Table = vim.get("keymap")?;
+    let set: Function = keymap.get("set")?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("buffer", bufnr)?;
+    opts.set("silent", true)?;
+    opts.set("desc", desc)?;
+
+    set.call::<()>((mode, lhs, action, opts))?;
+    Ok(())
+}
