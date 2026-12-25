@@ -130,6 +130,9 @@ fn register_attach_handler(lua: &Lua) -> oxi::Result<()> {
     let vim = bridge::vim(lua)?;
     let api: Table = vim.get("api")?;
 
+    let lsp: Table = vim.get("lsp")?;
+    let get_client_by_id: Function = lsp.get("get_client_by_id")?;
+
     let create_group: Function = api.get("nvim_create_augroup")?;
 
     let group_opts = lua.create_table()?;
@@ -139,10 +142,19 @@ fn register_attach_handler(lua: &Lua) -> oxi::Result<()> {
 
     let create_autocmd: Function = api.get("nvim_create_autocmd")?;
 
-    let callback = lua.create_function(|lua, event: Table| {
+    let callback = lua.create_function(move |lua, event: Table| {
         let bufnr: i32 = event.get("buf")?;
 
-        register_lsp_mappings(lua, bufnr)?;
+        let data: Table = event.get("data")?;
+        let client_id: i32 = data.get("client_id")?;
+
+        let client: Option<Table> = get_client_by_id.call(client_id)?;
+
+        let Some(client) = client else {
+            return Ok(());
+        };
+
+        register_lsp_mappings(lua, bufnr, &client)?;
 
         Ok(())
     })?;
@@ -158,24 +170,69 @@ fn register_attach_handler(lua: &Lua) -> oxi::Result<()> {
     Ok(())
 }
 
-fn register_lsp_mappings(lua: &Lua, bufnr: i32) -> nvim_oxi::mlua::Result<()> {
+fn register_lsp_mappings(lua: &Lua, bufnr: i32, client: &Table) -> nvim_oxi::mlua::Result<()> {
     let vim = bridge::vim(lua)?;
 
     let lsp: Table = vim.get("lsp")?;
     let buf: Table = lsp.get("buf")?;
 
     let mappings = [
-        ("gd", "definition", "Go to definition"),
-        ("gD", "declaration", "Go to declaration"),
-        ("gi", "implementation", "Go to implementation"),
-        ("gr", "references", "Find references"),
-        ("K", "hover", "Show documentation"),
-        ("<leader>rn", "rename", "Rename symbol"),
-        ("<leader>ca", "code_action", "Code action"),
-        ("<leader>sh", "signature_help", "Signature help"),
+        (
+            "gd",
+            "definition",
+            "textDocument/definition",
+            "Go to definition",
+        ),
+        (
+            "gD",
+            "declaration",
+            "textDocument/declaration",
+            "Go to declaration",
+        ),
+        (
+            "gi",
+            "implementation",
+            "textDocument/implementation",
+            "Go to implementation",
+        ),
+        (
+            "gr",
+            "references",
+            "textDocument/references",
+            "Find references",
+        ),
+        ("K", "hover", "textDocument/hover", "Show documentation"),
+        (
+            "<leader>rn",
+            "rename",
+            "textDocument/rename",
+            "Rename symbol",
+        ),
+        (
+            "<leader>ca",
+            "code_action",
+            "textDocument/codeAction",
+            "Code action",
+        ),
+        (
+            "<leader>sh",
+            "signature_help",
+            "textDocument/signatureHelp",
+            "Signature help",
+        ),
+        (
+            "<leader>f",
+            "format",
+            "textDocument/formatting",
+            "Format buffer",
+        ),
     ];
 
-    for (lhs, function, desc) in mappings {
+    for (lhs, function, method, desc) in mappings {
+        if !client.call_method::<bool>("supports_method", method)? {
+            continue;
+        }
+
         let action: Function = buf.get(function)?;
 
         buffer_map(lua, bufnr, "n", lhs, action, desc)?;
