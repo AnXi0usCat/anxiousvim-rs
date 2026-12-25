@@ -124,3 +124,39 @@ fn buffer_map(
     set.call::<()>((mode, lhs, action, opts))?;
     Ok(())
 }
+
+fn register_attach_handler(lua: &Lua) -> oxi::Result<()> {
+    let vim = bridge::vim(lua)?;
+    let api: Table = vim.get("api")?;
+
+    let create_group: Function = api.get("nvim_create_augroup")?;
+
+    let group_opts = lua.create_table()?;
+    group_opts.set("clear", true)?;
+
+    let group_id: i32 = create_group.call(("AnxiousVimLsp", group_opts))?;
+
+    let create_autocmd: Function = api.get("nvim_create_autocmd")?;
+
+    let callback = lua.create_function(|lua, event: Table| {
+        let bufnr: i32 = event.get("buf")?;
+
+        register_lsp_mappings(lua, bufnr)?;
+
+        Ok(())
+    })?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("group", group_id)?;
+    opts.set("desc", "Register buffer-local LSP mappings")?;
+    opts.set("callback", callback)?;
+
+    let _: i32 = create_autocmd.call(("LspAttach", opts))?;
+
+    Ok(())
+}
+
+fn register_lsp_mappings(lua: &Lua, bufnr: i32) -> mlua::Result<()> {
+    Ok(())
+}
