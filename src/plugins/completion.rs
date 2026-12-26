@@ -5,6 +5,29 @@ use nvim_oxi::{
 
 use crate::lua as bridge;
 
+pub fn setup(lua: &Lua) -> oxi::Result<()> {
+    let cmp = bridge::require(lua, "cmp")?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("snippet", snippet_config(lua)?)?;
+    opts.set("mapping", mapping_config(lua, &cmp)?)?;
+    opts.set("sources", source_config(lua)?)?;
+
+    let completion = lua.create_table()?;
+
+    completion.set("completeopt", "menu,menuone,noselect")?;
+
+    opts.set("completion", completion)?;
+
+    let setup: Table = cmp.get("setup")?;
+
+    setup.call::<()>(opts)?;
+
+    register_snippet_mappings(lua)?;
+
+    Ok(())
+}
 
 fn source_config(lua: &Lua) -> oxi::mlua::Result<Table> {
     let sources = lua.create_table()?;
@@ -119,4 +142,55 @@ fn snippet_config(lua: &Lua) -> oxi::Result<Table> {
     snippet.set("expand", expand)?;
 
     Ok(snippet)
+}
+
+fn register_snippet_mappings(
+    lua: &Lua,
+) -> oxi::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let keymap: Table = vim.get("keymap")?;
+    let set: Function = keymap.get("set")?;
+
+    for (lhs, direction, desc) in [
+        ("<C-l>", 1, "Next snippet placeholder"),
+        ("<C-h>", -1, "Previous snippet placeholder"),
+    ] {
+        let callback = lua.create_function(
+            move |lua, ()| {
+                let luasnip = bridge::require(
+                    lua,
+                    "luasnip",
+                )?;
+
+                let jumpable: Function =
+                    luasnip.get("locally_jumpable")?;
+
+                let can_jump: bool =
+                    jumpable.call(direction)?;
+
+                if can_jump {
+                    let jump: Function =
+                        luasnip.get("jump")?;
+
+                    jump.call::<()>(direction)?;
+                }
+
+                Ok(())
+            },
+        )?;
+
+        let modes = lua.create_sequence_from([
+            "i", "s",
+        ])?;
+
+        let opts = lua.create_table()?;
+
+        opts.set("silent", true)?;
+        opts.set("desc", desc)?;
+
+        set.call::<()>((modes, lhs, callback, opts))?;
+    }
+
+    Ok(())
 }
