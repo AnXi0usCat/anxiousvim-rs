@@ -101,3 +101,22 @@ fn mapping_config(
 
     insert.call(mappings)
 }
+
+fn snippet_config(lua: &Lua) -> oxi::Result<Table> {
+    let snippet = lua.create_table()?;
+
+    let expand = lua.create_function(|lua, args: Table| {
+        let body: String = args.get("body")?;
+
+        let luasnip = bridge::require(lua, "luasnip")?;
+        let lsp_expand: Function = luasnip.get("lsp_expand")?;
+        
+        lsp_expand.call::<()>(body)?;
+
+        Ok(())
+    })?;
+
+    snippet.set("expand", expand)?;
+
+    Ok(snippet)
+}
