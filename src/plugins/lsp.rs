@@ -12,6 +12,8 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
     let config: Table = lsp.get("config")?;
     let enable: Function = lsp.get("enable")?;
 
+    configure_capabilities(lua, &config)?;
+
     configure_rust_analyzer(lua, &config)?;
     configure_pyright(lua, &config)?;
     configure_diagnostics(lua)?;
@@ -250,6 +252,47 @@ fn register_lsp_mappings(lua: &Lua, bufnr: i32, client: &Table) -> nvim_oxi::mlu
         open_float,
         "Show diagnostic details",
     )?;
+
+    Ok(())
+}
+
+fn configure_capabilities(
+    lua: &Lua,
+    config: &Table,
+) -> oxi::Result<()> {
+    let vim = bridge::vim(lua)?;
+    let lsp: Table = vim.get("lsp")?;
+    let protocol: Table = lsp.get("protocol")?;
+
+    let make_capabilities: Function =
+        protocol.get("make_client_capabilities")?;
+
+    let base: Table = make_capabilities.call(())?;
+
+    let cmp_lsp = bridge::require(
+        lua,
+        "cmp_nvim_lsp",
+    )?;
+
+    let default_capabilities: Function =
+        cmp_lsp.get("default_capabilities")?;
+
+    let enhanced: Table =
+        default_capabilities.call(())?;
+
+    let merge: Function = vim.get("tbl_deep_extend")?;
+
+    let capabilities: Table = merge.call((
+        "force",
+        base,
+        enhanced,
+    ))?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("capabilities", capabilities)?;
+
+    config.call::<()>(("*", opts))?;
 
     Ok(())
 }
