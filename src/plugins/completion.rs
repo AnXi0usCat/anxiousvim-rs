@@ -120,3 +120,54 @@ fn snippet_config(lua: &Lua) -> oxi::Result<Table> {
 
     Ok(snippet)
 }
+
+fn register_snippet_mappings(
+    lua: &Lua,
+) -> oxi::Result<()> {
+    let vim = bridge::vim(lua)?;
+
+    let keymap: Table = vim.get("keymap")?;
+    let set: Function = keymap.get("set")?;
+
+    for (lhs, direction, desc) in [
+        ("<C-l>", 1, "Next snippet placeholder"),
+        ("<C-h>", -1, "Previous snippet placeholder"),
+    ] {
+        let callback = lua.create_function(
+            move |lua, ()| {
+                let luasnip = bridge::require(
+                    lua,
+                    "luasnip",
+                )?;
+
+                let jumpable: Function =
+                    luasnip.get("locally_jumpable")?;
+
+                let can_jump: bool =
+                    jumpable.call(direction)?;
+
+                if can_jump {
+                    let jump: Function =
+                        luasnip.get("jump")?;
+
+                    jump.call::<()>(direction)?;
+                }
+
+                Ok(())
+            },
+        )?;
+
+        let modes = lua.create_sequence_from([
+            "i", "s",
+        ])?;
+
+        let opts = lua.create_table()?;
+
+        opts.set("silent", true)?;
+        opts.set("desc", desc)?;
+
+        set.call::<()>((modes, lhs, callback, opts))?;
+    }
+
+    Ok(())
+}
