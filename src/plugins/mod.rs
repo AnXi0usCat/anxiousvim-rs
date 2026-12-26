@@ -1,4 +1,5 @@
 mod appearance;
+mod completion;
 mod explorer;
 mod lsp;
 mod manager;
