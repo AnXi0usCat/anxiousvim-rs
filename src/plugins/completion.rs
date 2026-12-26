@@ -5,6 +5,29 @@ use nvim_oxi::{
 
 use crate::lua as bridge;
 
+pub fn setup(lua: &Lua) -> oxi::Result<()> {
+    let cmp = bridge::require(lua, "cmp")?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("snippet", snippet_config(lua)?)?;
+    opts.set("mapping", mapping_config(lua, &cmp)?)?;
+    opts.set("sources", source_config(lua)?)?;
+
+    let completion = lua.create_table()?;
+
+    completion.set("completeopt", "menu,menuone,noselect")?;
+
+    opts.set("completion", completion)?;
+
+    let setup: Table = cmp.get("setup")?;
+
+    setup.call::<()>(opts)?;
+
+    register_snippet_mappings(lua)?;
+
+    Ok(())
+}
 
 fn source_config(lua: &Lua) -> oxi::mlua::Result<Table> {
     let sources = lua.create_table()?;
