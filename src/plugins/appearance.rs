@@ -36,7 +36,7 @@ fn configure_bufferline(lua: &Lua) -> oxi::Result<()> {
     options.set("mode", "buffers")?;
     options.set("separator_style", "thin")?;
     options.set("always_show_bufferline", true)?;
-    options.set("diagnostics", false)?;
+    options.set("diagnostics", "nvim_lsp")?;
 
     let offsets = lua.create_sequence_from([offset])?;
     options.set("offsets", offsets)?;
