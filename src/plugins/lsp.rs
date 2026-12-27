@@ -157,6 +157,7 @@ fn register_attach_handler(lua: &Lua) -> oxi::Result<()> {
         };
 
         register_lsp_mappings(lua, bufnr, &client)?;
+        register_format_on_save(lua, bufnr, &client)?;
 
         Ok(())
     })?;
@@ -280,6 +281,80 @@ fn register_lsp_mappings(lua: &Lua, bufnr: i32, client: &Table) -> nvim_oxi::mlu
         format,
         "Format current buffer",
     )?;
+
+    Ok(())
+}
+
+const FORMAT_ON_SAVE_DESC: &str = "AnxiousVim format Rust buffers on save";
+
+fn register_format_on_save(lua: &Lua, bufnr: i32, client: &Table) -> nvim_oxi::mlua::Result<()> {
+    if !client.call_method::<bool>("supports_method", "textDocument/formatting")? {
+        return Ok(());
+    }
+
+    let vim = bridge::vim(lua)?;
+    let api: Table = vim.get("api")?;
+
+    let get_autocmds: Function = api.get("nvim_get_autocmds")?;
+
+    let query = lua.create_table()?;
+    query.set("event", "BufWritePre")?;
+    query.set("buffer", bufnr)?;
+
+    let existing: Table = get_autocmds.call(query)?;
+
+    for autocmd in existing.pairs::<i64, Table>() {
+        let (_, autocmd) = autocmd?;
+
+        let desc: Option<String> = autocmd.get("desc")?;
+
+        if desc.as_deref() == Some(FORMAT_ON_SAVE_DESC) {
+            return Ok(());
+        }
+    }
+
+    let callback = lua.create_function(|lua, event: Table| {
+        let bufnr: i32 = event.get("buf")?;
+
+        let vim = bridge::vim(lua)?;
+        let api: Table = vim.get("api")?;
+
+        let get_option_value: Function = api.get("nvim_get_option_value")?;
+
+        let option_opts = lua.create_table()?;
+        option_opts.set("buf", bufnr)?;
+
+        let filetype: String = get_option_value.call(("filetype", option_opts))?;
+
+        if filetype != "rust" {
+            return Ok(());
+        }
+
+        let lsp: Table = vim.get("lsp")?;
+        let buf: Table = lsp.get("buf")?;
+
+        let format: Function = buf.get("format")?;
+
+        let opts = lua.create_table()?;
+
+        opts.set("bufnr", bufnr)?;
+        opts.set("async", false)?;
+        opts.set("timeout_ms", 3000)?;
+
+        format.call::<()>(opts)?;
+
+        Ok(())
+    })?;
+
+    let create_autocmd: Function = api.get("nvim_create_autocmd")?;
+
+    let opts = lua.create_table()?;
+
+    opts.set("buffer", bufnr)?;
+    opts.set("desc", FORMAT_ON_SAVE_DESC)?;
+    opts.set("callback", callback)?;
+
+    let _: i32 = create_autocmd.call(("BufWritePre", opts))?;
 
     Ok(())
 }
