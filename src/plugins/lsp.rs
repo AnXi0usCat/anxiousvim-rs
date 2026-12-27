@@ -57,7 +57,7 @@ fn configure_pyright(lua: &Lua, config: &Table) -> oxi::Result<()> {
     let analysis = lua.create_table()?;
     analysis.set("autoSearchPaths", true)?;
     analysis.set("useLibraryCodeForTypes", true)?;
-    analysis.set("diagnosticMode", "worlspace")?;
+    analysis.set("diagnosticMode", "workspace")?;
     analysis.set("typeCheckingMode", "basic")?;
 
     let python = lua.create_table()?;
