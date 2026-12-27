@@ -24,6 +24,8 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
 
     setup.call::<()>(opts)?;
 
+
+    register_rust_snippets(lua)?;
     register_snippet_mappings(lua)?;
 
     Ok(())
@@ -191,6 +193,33 @@ fn register_snippet_mappings(
 
         set.call::<()>((modes, lhs, callback, opts))?;
     }
+
+    Ok(())
+}
+
+fn register_rust_snippets(
+    lua: &Lua,
+) -> oxi::Result<()> {
+    let luasnip = bridge::require(lua, "luasnip")?;
+
+    let parser: Table = luasnip.get("parser")?;
+
+    let parse: Function =
+        parser.get("parse_snippet")?;
+
+    let snippet: Table = parse.call((
+        "rfn",
+        "fn ${1:name}(${2:args}) -> ${3:Type} {\n    $0\n}",
+    ))?;
+
+    let snippets = lua.create_sequence_from([
+        snippet,
+    ])?;
+
+    let add: Function =
+        luasnip.get("add_snippets")?;
+
+    add.call::<()>(("rust", snippets))?;
 
     Ok(())
 }
