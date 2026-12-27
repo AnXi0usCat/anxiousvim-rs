@@ -1,5 +1,6 @@
 use nvim_oxi::{
     self as oxi,
+    api,
     mlua::Lua,
 };
 
@@ -34,6 +35,13 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
         "nvim-treesitter.configs",
         opts,
     )?;
+
+    let anxiousvim_hl = api::opts::SetHighlightOpts::builder()
+        .foreground("#ff5f87")
+        .bold(true)
+        .build();
+
+    api::set_hl(0, "@function.anxiousvim", &anxiousvim_hl)?;
 
     Ok(())
 }
