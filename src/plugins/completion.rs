@@ -24,7 +24,6 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
 
     setup.call::<()>(opts)?;
 
-
     register_rust_snippets(lua)?;
     register_snippet_mappings(lua)?;
 
@@ -34,12 +33,7 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
 fn source_config(lua: &Lua) -> oxi::mlua::Result<Table> {
     let sources = lua.create_table()?;
 
-    let names = [
-        "nvim_lsp",
-        "luasnip",
-        "path",
-        "buffer",
-    ];
+    let names = ["nvim_lsp", "luasnip", "path", "buffer"];
 
     for (idx, name) in names.iter().enumerate() {
         let source = lua.create_table()?;
@@ -50,75 +44,44 @@ fn source_config(lua: &Lua) -> oxi::mlua::Result<Table> {
         }
 
         sources.set(idx + 1, source)?;
-
     }
 
     Ok(sources)
 }
 
-fn mapping_config(
-    lua: &Lua,
-    cmp: &Table,
-) -> nvim_oxi::mlua::Result<Table> {
+fn mapping_config(lua: &Lua, cmp: &Table) -> nvim_oxi::mlua::Result<Table> {
     let mapping: Table = cmp.get("mapping")?;
     let mappings = lua.create_table()?;
 
-    let next: Function =
-        mapping.get("select_next_item")?;
+    let next: Function = mapping.get("select_next_item")?;
 
-    let previous: Function =
-        mapping.get("select_prev_item")?;
+    let previous: Function = mapping.get("select_prev_item")?;
 
-    let complete: Function =
-        mapping.get("complete")?;
+    let complete: Function = mapping.get("complete")?;
 
-    let abort: Function =
-        mapping.get("abort")?;
+    let abort: Function = mapping.get("abort")?;
 
-    let confirm: Function =
-        mapping.get("confirm")?;
+    let confirm: Function = mapping.get("confirm")?;
 
-    let scroll: Function =
-        mapping.get("scroll_docs")?;
+    let scroll: Function = mapping.get("scroll_docs")?;
 
-    mappings.set(
-        "<C-n>",
-        next.call::<Function>(())?,
-    )?;
+    mappings.set("<C-n>", next.call::<Function>(())?)?;
 
-    mappings.set(
-        "<C-p>",
-        previous.call::<Function>(())?,
-    )?;
+    mappings.set("<C-p>", previous.call::<Function>(())?)?;
 
-    mappings.set(
-        "<C-Space>",
-        complete.call::<Function>(())?,
-    )?;
+    mappings.set("<C-Space>", complete.call::<Function>(())?)?;
 
-    mappings.set(
-        "<C-e>",
-        abort.call::<Function>(())?,
-    )?;
+    mappings.set("<C-e>", abort.call::<Function>(())?)?;
 
-    mappings.set(
-        "<C-b>",
-        scroll.call::<Function>(-4)?,
-    )?;
+    mappings.set("<C-b>", scroll.call::<Function>(-4)?)?;
 
-    mappings.set(
-        "<C-f>",
-        scroll.call::<Function>(4)?,
-    )?;
+    mappings.set("<C-f>", scroll.call::<Function>(4)?)?;
 
     let confirm_opts = lua.create_table()?;
 
     confirm_opts.set("select", false)?;
 
-    mappings.set(
-        "<CR>",
-        confirm.call::<Function>(confirm_opts)?,
-    )?;
+    mappings.set("<CR>", confirm.call::<Function>(confirm_opts)?)?;
 
     let preset: Table = mapping.get("preset")?;
 
@@ -135,7 +98,7 @@ fn snippet_config(lua: &Lua) -> oxi::Result<Table> {
 
         let luasnip = bridge::require(lua, "luasnip")?;
         let lsp_expand: Function = luasnip.get("lsp_expand")?;
-        
+
         lsp_expand.call::<()>(body)?;
 
         Ok(())
@@ -146,9 +109,7 @@ fn snippet_config(lua: &Lua) -> oxi::Result<Table> {
     Ok(snippet)
 }
 
-fn register_snippet_mappings(
-    lua: &Lua,
-) -> oxi::Result<()> {
+fn register_snippet_mappings(lua: &Lua) -> oxi::Result<()> {
     let vim = bridge::vim(lua)?;
 
     let keymap: Table = vim.get("keymap")?;
@@ -158,33 +119,23 @@ fn register_snippet_mappings(
         ("<C-l>", 1, "Next snippet placeholder"),
         ("<C-h>", -1, "Previous snippet placeholder"),
     ] {
-        let callback = lua.create_function(
-            move |lua, ()| {
-                let luasnip = bridge::require(
-                    lua,
-                    "luasnip",
-                )?;
+        let callback = lua.create_function(move |lua, ()| {
+            let luasnip = bridge::require(lua, "luasnip")?;
 
-                let jumpable: Function =
-                    luasnip.get("locally_jumpable")?;
+            let jumpable: Function = luasnip.get("locally_jumpable")?;
 
-                let can_jump: bool =
-                    jumpable.call(direction)?;
+            let can_jump: bool = jumpable.call(direction)?;
 
-                if can_jump {
-                    let jump: Function =
-                        luasnip.get("jump")?;
+            if can_jump {
+                let jump: Function = luasnip.get("jump")?;
 
-                    jump.call::<()>(direction)?;
-                }
+                jump.call::<()>(direction)?;
+            }
 
-                Ok(())
-            },
-        )?;
+            Ok(())
+        })?;
 
-        let modes = lua.create_sequence_from([
-            "i", "s",
-        ])?;
+        let modes = lua.create_sequence_from(["i", "s"])?;
 
         let opts = lua.create_table()?;
 
@@ -197,27 +148,19 @@ fn register_snippet_mappings(
     Ok(())
 }
 
-fn register_rust_snippets(
-    lua: &Lua,
-) -> oxi::Result<()> {
+fn register_rust_snippets(lua: &Lua) -> oxi::Result<()> {
     let luasnip = bridge::require(lua, "luasnip")?;
 
     let parser: Table = luasnip.get("parser")?;
 
-    let parse: Function =
-        parser.get("parse_snippet")?;
+    let parse: Function = parser.get("parse_snippet")?;
 
-    let snippet: Table = parse.call((
-        "rfn",
-        "fn ${1:name}(${2:args}) -> ${3:Type} {\n    $0\n}",
-    ))?;
+    let snippet: Table =
+        parse.call(("rfn", "fn ${1:name}(${2:args}) -> ${3:Type} {\n    $0\n}"))?;
 
-    let snippets = lua.create_sequence_from([
-        snippet,
-    ])?;
+    let snippets = lua.create_sequence_from([snippet])?;
 
-    let add: Function =
-        luasnip.get("add_snippets")?;
+    let add: Function = luasnip.get("add_snippets")?;
 
     add.call::<()>(("rust", snippets))?;
 

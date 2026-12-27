@@ -1,8 +1,4 @@
-use nvim_oxi::{
-    self as oxi,
-    api,
-    mlua::Lua,
-};
+use nvim_oxi::{self as oxi, api, mlua::Lua};
 
 use crate::lua as bridge;
 
@@ -17,10 +13,7 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
 
     highlight.set("enable", true)?;
 
-    highlight.set(
-        "additional_vim_regex_highlighting",
-        false,
-    )?;
+    highlight.set("additional_vim_regex_highlighting", false)?;
 
     let indent = lua.create_table()?;
 
@@ -30,11 +23,7 @@ pub fn setup(lua: &Lua) -> oxi::Result<()> {
     opts.set("highlight", highlight)?;
     opts.set("indent", indent)?;
 
-    bridge::setup_plugin(
-        lua,
-        "nvim-treesitter.configs",
-        opts,
-    )?;
+    bridge::setup_plugin(lua, "nvim-treesitter.configs", opts)?;
 
     let anxiousvim_hl = api::opts::SetHighlightOpts::builder()
         .foreground("#ff5f87")

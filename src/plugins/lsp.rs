@@ -253,40 +253,55 @@ fn register_lsp_mappings(lua: &Lua, bufnr: i32, client: &Table) -> nvim_oxi::mlu
         "Show diagnostic details",
     )?;
 
+    let format = lua.create_function(move |lua, ()| {
+        let vim = bridge::vim(lua)?;
+
+        let lsp: Table = vim.get("lsp")?;
+        let buf: Table = lsp.get("buf")?;
+
+        let format: Function = buf.get("format")?;
+
+        let opts = lua.create_table()?;
+
+        opts.set("bufnr", bufnr)?;
+        opts.set("async", false)?;
+        opts.set("timeout_ms", 3000)?;
+
+        format.call::<()>(opts)?;
+
+        Ok(())
+    })?;
+
+    buffer_map(
+        lua,
+        bufnr,
+        "n",
+        "<leader>fm",
+        format,
+        "Format current buffer",
+    )?;
+
     Ok(())
 }
 
-fn configure_capabilities(
-    lua: &Lua,
-    config: &Table,
-) -> oxi::Result<()> {
+fn configure_capabilities(lua: &Lua, config: &Table) -> oxi::Result<()> {
     let vim = bridge::vim(lua)?;
     let lsp: Table = vim.get("lsp")?;
     let protocol: Table = lsp.get("protocol")?;
 
-    let make_capabilities: Function =
-        protocol.get("make_client_capabilities")?;
+    let make_capabilities: Function = protocol.get("make_client_capabilities")?;
 
     let base: Table = make_capabilities.call(())?;
 
-    let cmp_lsp = bridge::require(
-        lua,
-        "cmp_nvim_lsp",
-    )?;
+    let cmp_lsp = bridge::require(lua, "cmp_nvim_lsp")?;
 
-    let default_capabilities: Function =
-        cmp_lsp.get("default_capabilities")?;
+    let default_capabilities: Function = cmp_lsp.get("default_capabilities")?;
 
-    let enhanced: Table =
-        default_capabilities.call(())?;
+    let enhanced: Table = default_capabilities.call(())?;
 
     let merge: Function = vim.get("tbl_deep_extend")?;
 
-    let capabilities: Table = merge.call((
-        "force",
-        base,
-        enhanced,
-    ))?;
+    let capabilities: Table = merge.call(("force", base, enhanced))?;
 
     let opts = lua.create_table()?;
 
