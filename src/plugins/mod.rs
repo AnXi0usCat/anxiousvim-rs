@@ -6,6 +6,7 @@ mod manager;
 mod mason;
 mod telescope;
 mod terminal;
+mod treesitter;
 
 use crate::keymaps;
 
@@ -23,6 +24,7 @@ pub fn setup() -> oxi::Result<()> {
     explorer::setup(&lua)?;
     terminal::setup(&lua)?;
     mason::setup(&lua)?;
+    treesitter::setup(&lua)?;
     completion::setup(&lua)?;
     lsp::setup(&lua)?;
 
