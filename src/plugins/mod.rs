@@ -30,7 +30,7 @@ pub fn setup() -> oxi::Result<()> {
         "<cmd>UndotreeToggle<CR>",
         "Toggle undo history",
     )?;
-    
+
     // Phase 3: External development tools.
     mason::setup(&lua)?;
 
@@ -40,7 +40,6 @@ pub fn setup() -> oxi::Result<()> {
 
     // Phase 5: Enable semantic language support.
     lsp::setup(&lua)?;
-
 
     api::set_var("anxiousvim_plugins_configured", true)?;
 
