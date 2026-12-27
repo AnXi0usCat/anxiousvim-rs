@@ -23,10 +23,6 @@ pub fn setup() -> oxi::Result<()> {
     telescope::setup(&lua)?;
     explorer::setup(&lua)?;
     terminal::setup(&lua)?;
-    mason::setup(&lua)?;
-    treesitter::setup(&lua)?;
-    completion::setup(&lua)?;
-    lsp::setup(&lua)?;
 
     // Plugins without a setup() function.
     keymaps::normal(
@@ -34,6 +30,17 @@ pub fn setup() -> oxi::Result<()> {
         "<cmd>UndotreeToggle<CR>",
         "Toggle undo history",
     )?;
+    
+    // Phase 3: External development tools.
+    mason::setup(&lua)?;
+
+    // Phase 4: Syntax and completion.
+    treesitter::setup(&lua)?;
+    completion::setup(&lua)?;
+
+    // Phase 5: Enable semantic language support.
+    lsp::setup(&lua)?;
+
 
     api::set_var("anxiousvim_plugins_configured", true)?;
 
