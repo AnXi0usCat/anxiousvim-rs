@@ -6,6 +6,7 @@ mod manager;
 mod mason;
 mod telescope;
 mod terminal;
+mod treesitter;
 
 use crate::keymaps;
 
