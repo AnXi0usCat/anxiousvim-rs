@@ -106,6 +106,14 @@ If you change dependencies or features in `Cargo.toml`, regenerate the lock
 file once with a plain `cargo build --release` and commit both files,
 otherwise `--locked` will refuse to build.
 
+The repository is a **Cargo workspace**: this package (`anxiousvim-rs`, the
+plugin module) plus `native-tests/` (the native integration-test crate, see
+Testing below). A plain `cargo build` at the root builds only the plugin
+package — cargo builds the package in the current directory — while
+`cargo build --workspace` (or `cargo build -p anxiousvim_native_tests`)
+builds both. The workspace shares the single `Cargo.lock` at the repository
+root; `scripts/build.sh` keeps building only the plugin.
+
 Generated binaries (`*.so`, `*.dylib`, `target/`) are git-ignored and must
 not be committed.
 
@@ -171,6 +179,16 @@ NVIM=/path/to/nvim scripts/test.sh   # choose the Neovim executable
 ```
 
 See `tests/README.md` for the runner's isolation model and result checking.
+
+The workspace member `native-tests/` (package `anxiousvim_native_tests`) is
+the scaffold for moving these tests to Rust: test functions annotated with
+`#[nvim_oxi::test]` are compiled into a cdylib that
+`cargo test -p anxiousvim_native_tests` loads into a headless Neovim (the
+crate's `build.rs` runs `nvim_oxi::tests::build()`, which compiles the test
+library into `target/nvim_oxi_tests/`). The crate is deliberately empty for
+now — tests migrate from the Lua suites incrementally. Until its first test
+function exists, its `nvim-oxi` dependency produces a harmless
+`unused_dependencies` build warning.
 
 ## Platforms and versions actually tested
 

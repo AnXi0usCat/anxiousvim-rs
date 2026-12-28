@@ -1,0 +1,17 @@
+[package]
+name = "anxiousvim_native_tests"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nvim-oxi = { version = "=0.6.0", features = ["neovim-0-11", "mlua", "test"] }
+# Same load-bearing mlua pin as the root package: one mlua copy for the
+# whole workspace, at the version nvim-oxi re-exports.
+mlua = { version = "=0.10.5", features = ["luajit", "module"] }
+
+[build-dependencies]
+nvim-oxi = { version = "=0.6.0", features = ["neovim-0-11", "test"] }
