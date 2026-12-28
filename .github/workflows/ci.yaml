@@ -63,5 +63,5 @@ jobs:
       - name: Check tracked lockfiles
         if: always()
         run: |
-          git ls-files --error-unmatch Cargo.lock native-tests/Cargo.lock lazy-lock.json
-          git diff --exit-code HEAD -- Cargo.lock native-tests/Cargo.lock lazy-lock.json
+          git ls-files --error-unmatch Cargo.lock ./Cargo.lock lazy-lock.json
+          git diff --exit-code HEAD -- Cargo.lock ./Cargo.lock lazy-lock.json
