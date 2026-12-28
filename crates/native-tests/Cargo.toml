@@ -9,8 +9,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 nvim-oxi = { version = "=0.6.0", features = ["neovim-0-11", "mlua", "test"] }
-# Same load-bearing mlua pin as the root package: one mlua copy for the
-# whole workspace, at the version nvim-oxi re-exports.
+# Same load-bearing mlua pin as the plugin package (crates/anxiousvim-rs):
+# one mlua copy for the whole workspace, at the version nvim-oxi re-exports.
 mlua = { version = "=0.10.5", features = ["luajit", "module"] }
 
 [build-dependencies]

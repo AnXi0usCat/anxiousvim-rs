@@ -16,9 +16,13 @@
 #   - Rust toolchain with edition 2024 support (rustc >= 1.85).
 #   - Linux (aarch64/x86_64) or macOS (aarch64/x86_64).
 #   - A committed Cargo.lock; builds use `--locked` for reproducibility.
-#     If you change dependencies or features in Cargo.toml, run a plain
-#     `cargo build --release` once to regenerate Cargo.lock and commit it,
-#     otherwise `--locked` will refuse to build.
+#     If you change dependencies or features in any workspace manifest, run
+#     a plain `cargo build` once to regenerate the root Cargo.lock and
+#     commit it, otherwise `--locked` will refuse to build. The repository
+#     root is a virtual workspace manifest (no package of its own): the
+#     plugin package lives in crates/anxiousvim-rs/ and is selected with
+#     `-p` below, so installing the module never builds the test crate in
+#     crates/native-tests/.
 #
 # Notes and limitations:
 #   - The artifact is a platform-native shared library: an ELF object on
@@ -78,10 +82,10 @@ DEST="$ROOT/lua/anxiousvim_native.so"
 
 echo "Building ($MODE) with cargo --locked ..."
 if [ "$MODE" = "release" ]; then
-    cargo build --locked --release --target-dir "$TARGET_DIR"
+    cargo build --locked --release --target-dir "$TARGET_DIR" -p anxiousvim-rs
 else
     # Debug is cargo's default profile; there is no --debug flag.
-    cargo build --locked --target-dir "$TARGET_DIR"
+    cargo build --locked --target-dir "$TARGET_DIR" -p anxiousvim-rs
 fi
 
 if [ ! -f "$ARTIFACT" ]; then
