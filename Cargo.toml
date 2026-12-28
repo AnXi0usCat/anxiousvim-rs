@@ -1,19 +1,12 @@
-[package]
-name = "anxiousvim-rs"
-version = "0.1.0"
-edition = "2024"
-
-[lib]
-name = "anxiousvim_native"
-crate-type = ["cdylib"]
-
-[dependencies]
-nvim-oxi = { version = "=0.6.0", features = ["neovim-0-11", "mlua"] }
-# LOAD-BEARNING, do not remove: this pins mlua to the exact version
-# nvim-oxi re-exports, with the luajit+module features the native module
-# needs. Without the pin, Cargo can resolve a second, mismatched mlua
-# copy alongside nvim_oxi::mlua, and the resulting duplicate LuaJIT
-# bindings crash at the FFI boundary (this is what caused the original
-# startup segfault; the pin is what fixed it). The direct dependency is
-# only referenced through nvim_oxi::mlua's re-export - that is intended.
-mlua = { version = "=0.10.5", features = ["luajit", "module"] }
+# Virtual workspace manifest: no package of its own. The plugin module
+# lives in crates/anxiousvim-rs/, the native integration-test crate in
+# crates/native-tests/. A workspace means a single Cargo.lock at the
+# repository root covering both crates - regenerate it with a plain
+# `cargo build` and commit it when dependencies change, so
+# scripts/build.sh's `--locked` builds keep working.
+[workspace]
+members = ["crates/anxiousvim-rs", "crates/native-tests"]
+# A virtual manifest has no package edition for cargo to infer the
+# resolver from, so it must be stated explicitly; both members are
+# edition 2024, which pairs with resolver 3.
+resolver = "3"
