@@ -81,4 +81,3 @@ fn production_counter() {
         .exec()
         .unwrap();
 }
-
