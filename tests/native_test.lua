@@ -241,4 +241,11 @@ t.test("the Lua-based configuration remains operational", function()
     t.assertEquals(vim.g.anxiousvim_after_loaded, true, "after/plugin/startup.lua")
 end)
 
+t.test("core mode skips plugin setup", function()
+    t.assertEquals(vim.env.ANXIOUSVIM_CORE_ONLY, "1", "runner mode")
+    t.assertEquals(vim.g.anxiousvim_native_loaded, true, "core completed")
+    t.assertTrue(vim.g.anxiousvim_plugins_configured ~= true, "plugins ran")
+    t.assertTrue(package.loaded["lazy"] == nil, "lazy loaded in core mode")
+end)
+
 t.finish()
