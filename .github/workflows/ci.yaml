@@ -43,7 +43,7 @@ jobs:
         run: |
           nvim --version
           cargo fmt --all -- --check
-          cargo fmt --manifest-path native-tests/Cargo.toml -- --check
+          cargo fmt --manifest-path ./Cargo.toml -- --check
           cargo clippy --locked --lib
           bash scripts/build.sh
           nvim --headless -u NONE -i NONE -n -l scripts/probe-guard.lua
