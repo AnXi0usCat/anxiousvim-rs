@@ -92,9 +92,27 @@ class TestFactory(unittest.TestCase):
         self.assertEqual(c.request.call_count, 2)
         for call in c.request.call_args_list:
             self.assertEqual(call.args[:2], ("POST", "/v1/chat/completions"))
+            self.assertNotIn("Authorization", call.args[3])
             data = json.loads(call.args[2])
             self.assertEqual(len(data["messages"]), 2)
             self.assertNotIn("tools", data)
+
+    @patch("factory.http.client.HTTPConnection")
+    def test_vllm_api_key(self, connection):
+        c = connection.return_value
+        response = c.getresponse.return_value
+        response.status = 200
+        def envelope(obj):
+            choice = {"finish_reason": "stop", "message": {"content": json.dumps(obj)}}
+            return json.dumps({"choices": [choice]}).encode()
+        response.read.side_effect = [envelope(OK), envelope(YES)]
+        result = f.run(ask=lambda r, p:
+                       f.chat("http://example.invalid:8000/v1", "m", r, p, "sekret"))
+        self.assertEqual(result["state"], "HUMAN_REVIEW")
+        self.assertEqual(c.request.call_count, 2)
+        for call in c.request.call_args_list:
+            self.assertEqual(call.args[3]["Authorization"], "Bearer sekret")
+        self.assertNotIn("sekret", json.dumps(result))
 
     @patch("factory.http.client.HTTPConnection")
     def test_http_redirect(self, connection):

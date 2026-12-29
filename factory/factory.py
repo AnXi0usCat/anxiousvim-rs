@@ -78,7 +78,7 @@ def decision(reviewed, current, review):
     raise ValueError("invalid or contradictory verdict")
 
 
-def chat(base, model, role, packet):
+def chat(base, model, role, packet, api_key=None):
     u = urlsplit(base)
     if (u.scheme not in ("http", "https") or not u.hostname or u.username is not None
             or u.path.rstrip("/") != "/v1" or u.query or u.fragment):
@@ -89,9 +89,12 @@ def chat(base, model, role, packet):
         "messages": [{"role": "system", "content": role},
                      {"role": "user", "content": json.dumps(packet)}]
     })
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     c = transport(u.hostname, u.port, timeout=90)
     try:
-        c.request("POST", "/v1/chat/completions", body, {"Content-Type": "application/json"})
+        c.request("POST", "/v1/chat/completions", body, headers)
         response = c.getresponse()
         if response.status != 200:
             raise ValueError(f"model endpoint returned HTTP {response.status}")
@@ -135,10 +138,12 @@ def main():
     parser.add_argument("--base-url", required=True,
                         help="OpenAI-compatible endpoint, e.g. http://127.0.0.1:8000/v1")
     parser.add_argument("--model", required=True)
+    parser.add_argument("--vllm_api_key",
+                        help="optional Bearer token, sent as Authorization: Bearer <key>")
     args = parser.parse_args()
 
     def ask(role, packet):
-        return chat(args.base_url, args.model, role, packet)
+        return chat(args.base_url, args.model, role, packet, args.vllm_api_key)
 
     result = run(ask)
     print(json.dumps(result, indent=2, ensure_ascii=True))

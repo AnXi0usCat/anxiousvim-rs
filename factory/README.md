@@ -23,6 +23,8 @@ The factory supports live model calls only; follow §5.31 for the server.
 python3 factory.py --base-url http://127.0.0.1:8000/v1 --model <model-name>
 ```
 
+For a server that requires authentication, add `--vllm_api_key <key>`; requests then carry `Authorization: Bearer <key>`. The key is never written to the run log.
+
 It contacts your specified vLLM server and sends the small built-in fixture and the proposed diff. A run that reaches human review exits 0, changes requested exits 1, and anything the controller cannot verify exits 2. It cannot edit the project, run commands from model output, open PRs or merge. It makes at most two requests. It is a teaching example. It does not verify a real GitHub review, persist job state, schedule work or implement a general-purpose agent harness.
 
 ## Integration order
