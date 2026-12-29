@@ -1,0 +1,6 @@
+[project]
+name = "anxiousvim-factory-lab"
+version = "0.1.0"
+description = "Chapter 5 software-factory lab: live propose/review/verify pipeline demo"
+requires-python = ">=3.9"
+dependencies = []
