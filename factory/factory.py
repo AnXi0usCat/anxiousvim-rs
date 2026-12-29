@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One documentation task. Operates on literal fixtures only. Python 3.9+."""
+"""One documentation task, driven by live model calls only. Python 3.9+."""
 import argparse
 import difflib
 import hashlib
@@ -10,7 +10,6 @@ from urllib.parse import urlsplit
 
 SOURCE = 'require("anxiousvim_native")'
 OLD = "The native module loads from lua/anxiousvim/options.lua."
-GOOD = 'At startup, `init.lua` calls `require("anxiousvim_native")`.'
 TASK = {
     "id": "DOC-001",
     "goal": "Correct the startup sentence in NATIVE.md.",
@@ -107,16 +106,12 @@ def chat(base, model, role, packet):
         c.close()
 
 
-def run(case="pass", ask=None):
-    log = {"task": TASK["id"], "mode": "live" if ask else "offline",
+def run(ask):
+    log = {"task": TASK["id"], "mode": "live",
            "base_sha256": digest(json.dumps(TASK, sort_keys=True)), "events": ["ACCEPTED"]}
     phase = "author"
     try:
-        proposal = ask(AUTHOR, TASK) if ask else {
-            "path": "src/lib.rs" if case == "scope" else "NATIVE.md",
-            "replacement": {"wrong": OLD, "misleading": GOOD + " This proves every ABI is safe."}
-            .get(case, GOOD)
-        }
+        proposal = ask(AUTHOR, TASK)
         phase = "policy"
         patch = propose(TASK, proposal)
         head = digest(patch)
@@ -124,16 +119,8 @@ def run(case="pass", ask=None):
         log["events"].append("TEXT_CHECKS_PASSED")
         phase = "review"
         packet = {"task": TASK, "diff": patch}
-        if ask:
-            review = ask(REVIEWER, packet)
-        elif case == "misleading":
-            review = {"verdict": "request_changes",
-                      "findings": ["init.lua does not prove compatibility across ABIs."]}
-        elif case == "malformed":
-            review = {"verdict": "accept"}
-        else:
-            review = {"verdict": "accept", "findings": []}
-        current = digest(patch + "extra edit") if case == "stale" else digest(patch)
+        review = ask(REVIEWER, packet)
+        current = digest(patch)
         log.update(review=review, reviewed_sha256=head, current_sha256=current)
         log["state"] = decision(head, current, review)
     except (ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError,
@@ -145,21 +132,15 @@ def run(case="pass", ask=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", default="pass",
-                        choices=["pass", "scope", "wrong", "misleading", "malformed", "stale"])
-    parser.add_argument("--live", action="store_true")
-    parser.add_argument("--base-url")
-    parser.add_argument("--model")
+    parser.add_argument("--base-url", required=True,
+                        help="OpenAI-compatible endpoint, e.g. http://127.0.0.1:8000/v1")
+    parser.add_argument("--model", required=True)
     args = parser.parse_args()
-    ask = None
-    if args.live:
-        if not args.base_url or not args.model or args.case != "pass":
-            parser.error("--live requires --base-url and --model without a fault case")
-        def ask(role, packet):
-            return chat(args.base_url, args.model, role, packet)
-    elif args.base_url or args.model:
-        parser.error("use --live to opt into network requests")
-    result = run(args.case, ask)
+
+    def ask(role, packet):
+        return chat(args.base_url, args.model, role, packet)
+
+    result = run(ask)
     print(json.dumps(result, indent=2, ensure_ascii=True))
     return {"HUMAN_REVIEW": 0, "CHANGES_REQUESTED": 1, "BLOCKED": 2}[result["state"]]
 

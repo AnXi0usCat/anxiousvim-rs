@@ -5,20 +5,25 @@ Read the accompanying chapter in `chapter-05.md`. The exercises target the
 Unpack the lab outside your Neovim configuration. Run the commands below from
 the extracted `chapter5-lab` directory.
 
-## Start offline
+## Running the lab
 
 Use Python 3.9+ and Git. No Python packages are required.
 
 ```bash
 python3 -B -m unittest -v
-python3 factory.py
-python3 factory.py --case misleading
-python3 factory.py --case stale
 ```
 
-The last two examples intentionally return 1 and 2. A successful demonstration returns 0 and stops at human review. Additional cases are `scope`, `wrong` and `malformed`. Model outputs in offline mode are scripted. Tests use temporary local Git repositories, no internet and no live model.
+The test suite injects model responses and mocks the HTTP transport: it needs no internet and no live model, and the lock-checker tests use temporary local Git repositories.
 
-For an optional real inference exercise, follow §5.31. Only `--live` contacts your specified vLLM server. The program sends the small built-in fixture and proposed diff. It cannot edit the project, run commands from model output, open PRs or merge. It makes at most two requests. It is a teaching example. It does not verify a real GitHub review, persist job state, schedule work or implement a general-purpose agent harness.
+## Live model run
+
+The factory supports live model calls only; follow §5.31 for the server.
+
+```bash
+python3 factory.py --base-url http://127.0.0.1:8000/v1 --model <model-name>
+```
+
+It contacts your specified vLLM server and sends the small built-in fixture and the proposed diff. A run that reaches human review exits 0, changes requested exits 1, and anything the controller cannot verify exits 2. It cannot edit the project, run commands from model output, open PRs or merge. It makes at most two requests. It is a teaching example. It does not verify a real GitHub review, persist job state, schedule work or implement a general-purpose agent harness.
 
 ## Integration order
 
@@ -34,6 +39,6 @@ The `reference/` directory is a collection of proposed additions, **not a replac
 
 No toolchain version, dependency lockfile or release checksum has been invented.
 The reference code expects you to generate or review these in the environment
-where you will use them. The offline suite tests the controller and verifier.
+where you will use them. The test suite runs without a model and tests the controller and verifier.
 The reference Rust crate, Neovim integration, installer downloads, hosted CI
 matrix and your model endpoint require separate verification.

@@ -3,18 +3,34 @@ import unittest
 from unittest.mock import patch
 import factory as f
 
+GOOD = 'At startup, `init.lua` calls `require("anxiousvim_native")`.'
 YES = {"verdict": "accept", "findings": []}
-OK = {"path": "NATIVE.md", "replacement": f.GOOD}
+OK = {"path": "NATIVE.md", "replacement": GOOD}
 
 
 class TestFactory(unittest.TestCase):
     def test_demo_matrix(self):
-        outcomes = {"pass": "HUMAN_REVIEW", "misleading": "CHANGES_REQUESTED",
-                    "wrong": "BLOCKED", "scope": "BLOCKED", "malformed": "BLOCKED",
-                    "stale": "BLOCKED"}
-        for case, expected in outcomes.items():
-            with self.subTest(case=case):
-                self.assertEqual(f.run(case)["state"], expected)
+        def scripted(proposal, review):
+            def model(role, _):
+                return proposal if role == f.AUTHOR else review
+            return model
+        misleading = dict(OK, replacement=GOOD + " This proves every ABI is safe.")
+        changes = {"verdict": "request_changes",
+                   "findings": ["init.lua does not prove compatibility across ABIs."]}
+        cases = [
+            (dict(OK), YES, "HUMAN_REVIEW"),
+            (dict(OK, path="src/lib.rs"), YES, "BLOCKED"),
+            (dict(OK, replacement=f.OLD), YES, "BLOCKED"),
+            (misleading, changes, "CHANGES_REQUESTED"),
+            (dict(OK), {"verdict": "accept"}, "BLOCKED"),
+        ]
+        for proposal, review, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(f.run(ask=scripted(proposal, review))["state"], expected)
+
+    def test_stale_candidate(self):
+        with self.assertRaisesRegex(ValueError, "changed after review"):
+            f.decision("a", "b", YES)
 
     def test_no_call_after_bad_path(self):
         calls = []
@@ -52,7 +68,7 @@ class TestFactory(unittest.TestCase):
 
     def test_schema(self):
         for obj in [None, [], {"shell": "noop"}, dict(OK, shell="noop"),
-                    dict(OK, replacement=f.GOOD + "\nmore"), dict(OK, replacement=1)]:
+                    dict(OK, replacement=GOOD + "\nmore"), dict(OK, replacement=1)]:
             with self.subTest(obj=obj), self.assertRaises(ValueError):
                 f.propose(f.TASK, obj)
 
