@@ -9,6 +9,7 @@ mod terminal;
 mod treesitter;
 
 use crate::keymaps;
+pub(crate) use manager::publish_catalog;
 
 use nvim_oxi::{self as oxi, api, mlua};
 

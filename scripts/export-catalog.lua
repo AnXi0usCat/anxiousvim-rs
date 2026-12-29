@@ -1,0 +1,13 @@
+-- Invoked from the project root with nvim -u NONE -l and core-only mode.
+assert(vim.env.ANXIOUSVIM_CORE_ONLY == "1")
+assert(vim.env.ANXIOUSVIM_EXPORT_CATALOG == "1")
+local root = assert(vim.uv.cwd())
+vim.opt.runtimepath:prepend(root)
+dofile(root .. "/init.lua")
+assert(vim.g.anxiousvim_native_loaded == true)
+assert(vim.g.anxiousvim_plugins_configured ~= true and not package.loaded.lazy)
+local catalog = assert(_G.anxiousvim_catalog)
+assert(catalog["lazy.nvim"] == "folke/lazy.nvim")
+assert(catalog["rose-pine"] == "rose-pine/neovim")
+assert(catalog["plenary.nvim"] == "nvim-lua/plenary.nvim")
+assert(vim.fn.writefile({vim.json.encode(catalog)}, assert(vim.env.ANX_CATALOG_FILE)) == 0)

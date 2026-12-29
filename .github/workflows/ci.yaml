@@ -1,0 +1,67 @@
+name: AnxiousVim
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      language:
+        type: boolean
+        description: Run provisioned language tests on the trusted main branch
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Toolchain and Neovim
+        run: |
+          if [[ "$RUNNER_OS" = macOS ]] && ! command -v gtimeout && ! command -v timeout; then
+            brew install coreutils
+          fi
+          rustup show active-toolchain
+          rustc -Vv
+          bash scripts/install-neovim.sh "$RUNNER_TEMP/nvim"
+          echo "$RUNNER_TEMP/nvim/bin" >> "$GITHUB_PATH"
+          echo "ANXIOUSVIM_PLUGIN_CACHE=$RUNNER_TEMP/plugins" >> "$GITHUB_ENV"
+      - name: Native module and core
+        run: |
+          nvim --version
+          cargo fmt --all -- --check
+          cargo fmt --manifest-path ./Cargo.toml -- --check
+          cargo clippy --locked --lib
+          bash scripts/build.sh
+          nvim --headless -u NONE -i NONE -n -l scripts/probe-guard.lua
+          bash scripts/test.sh
+          bash scripts/test-native-rust.sh
+      - name: Locked plugins
+        run: |
+          bash scripts/prepare-plugins.sh --restore
+          bash scripts/test-plugins.sh
+          bash scripts/prepare-plugins.sh
+      - name: Language integration (manual trusted run)
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.language
+        run: |
+          export ANXIOUSVIM_TOOLS_DIR="$RUNNER_TEMP/lang-tools"
+          env -u RUSTUP_HOME -u CARGO_HOME bash scripts/provision-tools.sh
+          bash scripts/test-language.sh
+      - name: Check tracked lockfiles
+        if: always()
+        run: |
+          git ls-files --error-unmatch Cargo.lock ./Cargo.lock lazy-lock.json
+          git diff --exit-code HEAD -- Cargo.lock ./Cargo.lock lazy-lock.json

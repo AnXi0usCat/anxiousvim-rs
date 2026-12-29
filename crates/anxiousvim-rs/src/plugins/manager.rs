@@ -267,6 +267,30 @@ fn install(path: &std::path::Path) -> oxi::Result<()> {
     Ok(())
 }
 
+pub(crate) fn publish_catalog() -> oxi::Result<()> {
+    use std::collections::BTreeMap;
+    let mut repos = BTreeMap::new();
+    repos.insert("lazy.nvim", "folke/lazy.nvim");
+    for spec in PLUGINS {
+        let top = std::iter::once((plugin_dir_name(spec), spec.repo));
+        let deps = spec.dependencies.iter().map(|&r| (repo_basename(r), r));
+        for (name, repo) in top.chain(deps) {
+            if let Some(previous) = repos.insert(name, repo) {
+                if previous != repo {
+                    return Err(mlua::Error::RuntimeError(format!(
+                        "conflicting plugin name {name} for {previous} and {repo}"
+                    ))
+                    .into());
+                }
+            }
+        }
+    }
+    let lua = mlua::lua();
+    let catalog = lua.create_table_from(repos)?;
+    lua.globals().set("anxiousvim_catalog", catalog)?;
+    Ok(())
+}
+
 const PLUGINS: &[PluginSpec] = &[
     PluginSpec {
         repo: "rose-pine/neovim",

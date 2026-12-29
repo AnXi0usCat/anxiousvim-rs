@@ -49,9 +49,6 @@ fn setup() -> oxi::Result<()> {
     let core_only = matches!(std::env::var("ANXIOUSVIM_CORE_ONLY").as_deref(), Ok("1"));
 
     if core_only {
-        // Set in-process by the core test suite; warn when it leaks into an
-        // interactive shell. Headless must echo immediately: a deferred echo
-        // fires after the harness's final anchored marker and fails every suite.
         const WARNING: &str = "anxiousvim-rs: ANXIOUSVIM_CORE_ONLY=1 is set; plugin subsystem \
              skipped (no LSP, completion, snippets, treesitter, :Mason). \
              Unset the variable for full functionality.";
@@ -66,6 +63,13 @@ fn setup() -> oxi::Result<()> {
             let _ = warn();
         } else {
             schedule(move |()| warn());
+        }
+
+        if matches!(
+            std::env::var("ANXIOUSVIM_EXPORT_CATALOG").as_deref(),
+            Ok("1")
+        ) {
+            plugins::publish_catalog()?;
         }
     } else {
         plugins::setup()?;
