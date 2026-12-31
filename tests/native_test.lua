@@ -5,8 +5,9 @@
 -- verifies, behaviourally:
 --   - the module loads and sets its initialisation marker,
 --   - the editor options it sets retain their Chapter 1 values,
---   - the Rust commands (HelloRust, RustCount, BufferGoat, RustInfo) exist
---     and behave as intended (including persistent Rust-side state),
+--   - the Rust commands (HelloRust, RustCount, RustCountReset, BufferGoat,
+--     RustInfo) exist and behave as intended (including persistent
+--     Rust-side state),
 --   - the native key mappings (<Leader>rh, <Leader>ri) exist and, when
 --     fed as typeahead, execute their intended operations,
 --   - closing the RustInfo float cleans up its scratch buffer,
@@ -112,6 +113,35 @@ t.test("RustCount retains its state across invocations", function()
     t.assertTrue(
         second:find("Counter: 2", 1, true) ~= nil,
         "state was not retained: expected 'Counter: 2', got: " .. second
+    )
+end)
+
+t.test("RustCountReset resets the counter and is safe to call repeatedly", function()
+    t.assertEquals(vim.fn.exists(":RustCountReset"), 2, ":RustCountReset")
+
+    -- The previous test left the counter at 2. Resetting must make the
+    -- next RustCount report 1 again; the reset command itself stays
+    -- silent.
+    local reset = capture_messages(function() vim.cmd("RustCountReset") end)
+    t.assertTrue(
+        reset:find("Counter:", 1, true) == nil,
+        "RustCountReset should not print a counter, got: " .. reset
+    )
+
+    local after_reset = capture_messages(function() vim.cmd("RustCount") end)
+    t.assertTrue(
+        after_reset:find("Counter: 1", 1, true) ~= nil,
+        "expected 'Counter: 1' after reset, got: " .. after_reset
+    )
+
+    -- Repeated resets must remain safe: the shared Rc<Cell> simply goes
+    -- back to zero, however often that happens.
+    vim.cmd("RustCountReset")
+    vim.cmd("RustCountReset")
+    local after_repeats = capture_messages(function() vim.cmd("RustCount") end)
+    t.assertTrue(
+        after_repeats:find("Counter: 1", 1, true) ~= nil,
+        "expected 'Counter: 1' after repeated resets, got: " .. after_repeats
     )
 end)
 
