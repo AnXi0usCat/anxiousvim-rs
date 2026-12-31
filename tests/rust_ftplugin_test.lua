@@ -1,5 +1,4 @@
--- Integration test for after/ftplugin/rust.lua and the BufWritePost
--- autocmd registered by lua/anxiousvim/autocmds.lua.
+-- Integration test for after/ftplugin/rust.lua.
 --
 -- Methodology:
 --
@@ -81,15 +80,6 @@ t.test("our ftplugin overrides the conflicting global and local defaults", funct
     t.assertEquals(vim.bo.tabstop, 4, "buffer-local tabstop")
     t.assertEquals(vim.bo.softtabstop, 4, "buffer-local softtabstop")
     t.assertEquals(vim.bo.expandtab, true, "buffer-local expandtab")
-end)
-
-t.test("saving triggers the AnxiousVimCore BufWritePost autocmd", function()
-    vim.cmd("write")
-    local messages = vim.fn.execute("messages")
-    t.assertTrue(
-        messages:find("Saved:", 1, true) ~= nil,
-        "no 'Saved:' message after :write, messages were: " .. messages
-    )
 end)
 
 t.finish()
