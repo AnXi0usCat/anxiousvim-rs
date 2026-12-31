@@ -58,7 +58,7 @@ pub fn setup() -> oxi::Result<()> {
     // Buffer navigation
     normal("<S-l>", "<cmd>bnext<CR>", "Next buffer")?;
 
-    normal("S-h", "<cmd>bprevious<CR>", "Previous buffer")?;
+    normal("<S-h>", "<cmd>bprevious<CR>", "Previous buffer")?;
 
     // Built-in file explorer
     normal("<leader>pv", "<cmd>Ex<CR>", "Open file explorer")?;
