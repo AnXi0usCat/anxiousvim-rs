@@ -51,6 +51,7 @@ pub fn setup() -> oxi::Result<()> {
     )?;
 
     let counter = Rc::new(Cell::new(0_i32));
+    let reset_counter = Rc::clone(&counter);
 
     let opts = CreateCommandOpts::builder()
         .desc("Increment a persistent Rust counter")
@@ -63,6 +64,18 @@ pub fn setup() -> oxi::Result<()> {
             counter.set(value);
 
             oxi::print!("Counter: {}", value);
+        },
+        &opts,
+    )?;
+
+    let opts = CreateCommandOpts::builder()
+        .desc("Reset the persistent Rust counter to zero")
+        .build();
+
+    api::create_user_command(
+        "RustCountReset",
+        move |_: CommandArgs| {
+            reset_counter.set(0);
         },
         &opts,
     )?;
