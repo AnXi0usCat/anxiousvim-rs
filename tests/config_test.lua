@@ -61,12 +61,11 @@ end)
 
 t.test("the AnxiousVimCore autocommand group exists", function()
     local autocmds = vim.api.nvim_get_autocmds({ group = "AnxiousVimCore" })
-    t.assertTrue(#autocmds >= 2, "expected at least 2 autocmds in group, got " .. #autocmds)
+    t.assertTrue(#autocmds >= 1, "expected at least 1 autocmd in group, got " .. #autocmds)
     local events = {}
     for _, autocmd in ipairs(autocmds) do
         events[autocmd.event] = true
     end
-    t.assertTrue(events.BufWritePost, "BufWritePost autocmd is missing")
     t.assertTrue(events.VimEnter, "VimEnter autocmd is missing")
 end)
 

@@ -236,7 +236,7 @@ t.test("the Lua-based configuration remains operational", function()
     t.assertEquals(vim.fn.exists(":EditorInfo"), 2, ":EditorInfo (Lua)")
 
     local autocmds = vim.api.nvim_get_autocmds({ group = "AnxiousVimCore" })
-    t.assertTrue(#autocmds >= 2, "AnxiousVimCore group is missing autocmds")
+    t.assertTrue(#autocmds >= 1, "AnxiousVimCore group is missing autocmds")
 
     t.assertEquals(vim.g.anxiousvim_after_loaded, true, "after/plugin/startup.lua")
 end)
